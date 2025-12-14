@@ -1,363 +1,316 @@
-import { memo, useCallback } from "react";
+import { memo } from "react";
 
 /**
- * Premium site configuration form
+ * Form for site configuration and DXF upload
  */
 export const SiteConfigForm = memo(function SiteConfigForm({
   siteConfig,
   onSiteConfigChange,
+  onOpenDxfModal,
+  geojsonData,
 }) {
-  const handleSvgUpload = useCallback(
-    (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const svgText = event.target?.result;
-        if (typeof svgText === "string") {
-          const parser = new DOMParser();
-          const doc = parser.parseFromString(svgText, "image/svg+xml");
-          const svg = doc.querySelector("svg");
-          const viewBox = svg?.getAttribute("viewBox") || "0 0 1000 1000";
-
-          const blob = new Blob([svgText], { type: "image/svg+xml" });
-          const url = URL.createObjectURL(blob);
-
-          onSiteConfigChange({
-            ...siteConfig,
-            svgUrl: url,
-            viewBox,
-            name: file.name.replace(".svg", ""),
-          });
-        }
-      };
-      reader.readAsText(file);
-    },
-    [siteConfig, onSiteConfigChange]
-  );
-
-  const handleBoundsChange = useCallback(
-    (key, value) => {
-      const numValue = parseFloat(value);
-      if (!isNaN(numValue)) {
-        onSiteConfigChange({
-          ...siteConfig,
-          bounds: { ...siteConfig.bounds, [key]: numValue },
-        });
-      }
-    },
-    [siteConfig, onSiteConfigChange]
-  );
-
-  const handleCenterChange = useCallback(
-    (key, value) => {
-      const numValue = parseFloat(value);
-      if (!isNaN(numValue)) {
-        onSiteConfigChange({
-          ...siteConfig,
-          center: { ...siteConfig.center, [key]: numValue },
-        });
-      }
-    },
-    [siteConfig, onSiteConfigChange]
-  );
+  const plotCount = geojsonData?.features?.length || 0;
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* SVG Upload */}
-      <FormSection
-        title="Site Plan"
-        description="Upload your SVG with plot-1, plot-2, etc."
-        icon={<UploadCloudIcon />}
-      >
-        <label className="group flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-200 rounded-2xl cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/50 transition-all">
-          <div className="flex flex-col items-center">
-            <div className="w-12 h-12 rounded-xl bg-gray-100 group-hover:bg-emerald-100 flex items-center justify-center mb-3 transition-colors">
-              <UploadIcon />
-            </div>
-            <span className="text-sm font-medium text-gray-600 group-hover:text-emerald-600">
-              {siteConfig.svgUrl ? "Replace SVG" : "Upload SVG"}
-            </span>
-            <span className="text-xs text-gray-400 mt-1">
-              Click or drag & drop
-            </span>
-          </div>
-          <input
-            type="file"
-            accept=".svg"
-            onChange={handleSvgUpload}
-            className="hidden"
-          />
+    <div className="space-y-6">
+      {/* DXF Upload */}
+      <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+        <label className="block text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
+          <UploadIcon className="w-4 h-4 text-gray-400" />
+          Import Site Plan
         </label>
-        {siteConfig.svgUrl && (
-          <div className="flex items-center gap-2 mt-3 p-3 bg-emerald-50 rounded-xl">
-            <CheckCircleIcon />
-            <span className="text-sm font-medium text-emerald-700">
-              {siteConfig.name || "SVG loaded"}
-            </span>
-          </div>
+
+        {/* DXF Upload Button */}
+        <button
+          onClick={onOpenDxfModal}
+          className="w-full flex flex-col items-center justify-center p-6 border-2 border-dashed border-emerald-300 bg-emerald-50 rounded-xl hover:border-emerald-500 hover:bg-emerald-100 transition-colors group"
+        >
+          <DxfIcon className="w-12 h-12 text-emerald-500 mb-3 group-hover:scale-110 transition-transform" />
+          <span className="text-base font-semibold text-emerald-700">
+            Upload AutoCAD DXF
+          </span>
+          <span className="text-xs text-emerald-600 mt-1">
+            Import site plan from CAD software
+          </span>
+        </button>
+
+        {geojsonData && (
+          <p className="text-xs text-emerald-600 mt-3 flex items-center gap-1">
+            <CheckIcon className="w-4 h-4" />
+            {plotCount} plots loaded
+          </p>
         )}
-      </FormSection>
+      </div>
+
+      {/* How it works */}
+      <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4">
+        <h4 className="text-sm font-semibold text-emerald-800 mb-3 flex items-center gap-2">
+          <InfoIcon className="w-4 h-4" />
+          How It Works
+        </h4>
+        <ul className="text-xs text-emerald-700 space-y-2">
+          <li className="flex items-start gap-2">
+            <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
+              1
+            </span>
+            <span>Get DXF file from your AutoCAD designer</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
+              2
+            </span>
+            <span>Upload and select the layer containing plots</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
+              3
+            </span>
+            <span>Enter corner coordinates from Google Maps</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
+              4
+            </span>
+            <span>Plots appear on the map automatically!</span>
+          </li>
+        </ul>
+      </div>
 
       {/* Site Name */}
-      <FormSection
-        title="Site Name"
-        description="Give your site a memorable name"
-        icon={<TagIcon />}
-      >
+      <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+        <label className="block text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
+          <MapPinIcon className="w-4 h-4 text-gray-400" />
+          Site Name
+        </label>
         <input
           type="text"
           value={siteConfig.name || ""}
           onChange={(e) =>
             onSiteConfigChange({ ...siteConfig, name: e.target.value })
           }
-          className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition-all"
-          placeholder="e.g., Tower Chok Phase 1"
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+          placeholder="Enter site name"
         />
-      </FormSection>
+      </div>
 
       {/* Map Center */}
-      <FormSection
-        title="Map Center"
-        description="Geographic center point"
-        icon={<MapPinIcon />}
-      >
+      <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+        <label className="block text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
+          <CompassIcon className="w-4 h-4 text-gray-400" />
+          Default Map Center
+        </label>
         <div className="grid grid-cols-2 gap-3">
-          <CoordInput
-            label="Latitude"
-            value={siteConfig.center?.lat}
-            onChange={(v) => handleCenterChange("lat", v)}
-            placeholder="20.90935"
-          />
-          <CoordInput
-            label="Longitude"
-            value={siteConfig.center?.lng}
-            onChange={(v) => handleCenterChange("lng", v)}
-            placeholder="70.36553"
-          />
-        </div>
-      </FormSection>
-
-      {/* Bounds */}
-      <FormSection
-        title="SVG Bounds"
-        description="Geographic boundaries of the overlay"
-        icon={<BoundingBoxIcon />}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <CoordInput
-            label="North"
-            value={siteConfig.bounds?.north}
-            onChange={(v) => handleBoundsChange("north", v)}
-            placeholder="20.90978"
-          />
-          <CoordInput
-            label="South"
-            value={siteConfig.bounds?.south}
-            onChange={(v) => handleBoundsChange("south", v)}
-            placeholder="20.90892"
-          />
-          <CoordInput
-            label="East"
-            value={siteConfig.bounds?.east}
-            onChange={(v) => handleBoundsChange("east", v)}
-            placeholder="70.36577"
-          />
-          <CoordInput
-            label="West"
-            value={siteConfig.bounds?.west}
-            onChange={(v) => handleBoundsChange("west", v)}
-            placeholder="70.36530"
-          />
-        </div>
-      </FormSection>
-
-      {/* ViewBox */}
-      {siteConfig.viewBox && (
-        <FormSection
-          title="ViewBox"
-          description="Automatically detected from SVG"
-          icon={<CodeIcon />}
-        >
-          <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-xl">
-            <code className="text-sm font-mono text-gray-600 flex-1">
-              {siteConfig.viewBox}
-            </code>
-            <span className="text-xs text-gray-400 bg-gray-200 px-2 py-0.5 rounded">
-              Read-only
-            </span>
+          <div>
+            <label className="block text-[10px] text-gray-400 mb-1">
+              Longitude
+            </label>
+            <input
+              type="number"
+              step="0.000001"
+              value={siteConfig.center?.[0] || ""}
+              onChange={(e) => {
+                const newCenter = [...(siteConfig.center || [0, 0])];
+                newCenter[0] = parseFloat(e.target.value) || 0;
+                onSiteConfigChange({ ...siteConfig, center: newCenter });
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors font-mono"
+            />
           </div>
-        </FormSection>
+          <div>
+            <label className="block text-[10px] text-gray-400 mb-1">
+              Latitude
+            </label>
+            <input
+              type="number"
+              step="0.000001"
+              value={siteConfig.center?.[1] || ""}
+              onChange={(e) => {
+                const newCenter = [...(siteConfig.center || [0, 0])];
+                newCenter[1] = parseFloat(e.target.value) || 0;
+                onSiteConfigChange({ ...siteConfig, center: newCenter });
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors font-mono"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Stats */}
+      {geojsonData && (
+        <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
+          <label className="block text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
+            <StatsIcon className="w-4 h-4 text-gray-400" />
+            Site Statistics
+          </label>
+          <div className="grid grid-cols-3 gap-3">
+            <StatCard label="Total" value={plotCount} color="text-gray-700" />
+            <StatCard
+              label="Available"
+              value={
+                geojsonData.features.filter(
+                  (f) => f.properties.status === "AVAILABLE"
+                ).length
+              }
+              color="text-emerald-600"
+            />
+            <StatCard
+              label="Sold"
+              value={
+                geojsonData.features.filter(
+                  (f) => f.properties.status === "SOLD"
+                ).length
+              }
+              color="text-red-600"
+            />
+          </div>
+        </div>
       )}
     </div>
   );
 });
 
-// Form section wrapper
-function FormSection({ title, description, icon, children }) {
+function StatCard({ label, value, color }) {
   return (
-    <div className="space-y-3">
-      <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
-          {icon}
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
-          <p className="text-xs text-gray-500">{description}</p>
-        </div>
-      </div>
-      <div className="pl-11">{children}</div>
-    </div>
-  );
-}
-
-// Coordinate input
-function CoordInput({ label, value, onChange, placeholder }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-gray-500 mb-1.5">
+    <div className="text-center p-2 bg-white rounded-lg border border-gray-100">
+      <div className={`text-xl font-bold ${color}`}>{value}</div>
+      <div className="text-[10px] text-gray-500 uppercase font-medium">
         {label}
-      </label>
-      <input
-        type="number"
-        step="0.000001"
-        value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:bg-white transition-all"
-      />
+      </div>
     </div>
   );
 }
 
 // Icons
-function UploadCloudIcon() {
+function UploadIcon({ className }) {
   return (
     <svg
-      className="w-4 h-4 text-gray-500"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={2}
     >
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
+        strokeWidth={2}
         d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
       />
     </svg>
   );
 }
 
-function UploadIcon() {
+function DxfIcon({ className }) {
   return (
     <svg
-      className="w-6 h-6 text-gray-400 group-hover:text-emerald-500 transition-colors"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={2}
     >
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
-        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+        strokeWidth={2}
+        d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"
       />
     </svg>
   );
 }
 
-function CheckCircleIcon() {
+function CheckIcon({ className }) {
   return (
     <svg
-      className="w-5 h-5 text-emerald-600"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={2}
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      viewBox="0 0 20 20"
+      fill="currentColor"
     >
       <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+        fillRule="evenodd"
+        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
+        clipRule="evenodd"
       />
     </svg>
   );
 }
 
-function TagIcon() {
+function InfoIcon({ className }) {
   return (
     <svg
-      className="w-4 h-4 text-gray-500"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={2}
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      viewBox="0 0 20 20"
+      fill="currentColor"
     >
       <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+        fillRule="evenodd"
+        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
+        clipRule="evenodd"
       />
     </svg>
   );
 }
 
-function MapPinIcon() {
+function MapPinIcon({ className }) {
   return (
     <svg
-      className="w-4 h-4 text-gray-500"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={2}
     >
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
+        strokeWidth={2}
         d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
       />
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
+        strokeWidth={2}
         d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
       />
     </svg>
   );
 }
 
-function BoundingBoxIcon() {
+function CompassIcon({ className }) {
   return (
     <svg
-      className="w-4 h-4 text-gray-500"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={2}
     >
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
-        d="M4 5a1 1 0 011-1h4a1 1 0 010 2H6v3a1 1 0 01-2 0V5zM4 19a1 1 0 001 1h4a1 1 0 000-2H6v-3a1 1 0 00-2 0v4zM20 5a1 1 0 00-1-1h-4a1 1 0 000 2h3v3a1 1 0 002 0V5zM20 19a1 1 0 01-1 1h-4a1 1 0 010-2h3v-3a1 1 0 012 0v4z"
+        strokeWidth={2}
+        d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
       />
     </svg>
   );
 }
 
-function CodeIcon() {
+function StatsIcon({ className }) {
   return (
     <svg
-      className="w-4 h-4 text-gray-500"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={2}
     >
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
-        d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"
+        strokeWidth={2}
+        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
       />
     </svg>
   );

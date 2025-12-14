@@ -1,55 +1,42 @@
 import { memo } from "react";
 
 /**
- * Premium empty state when no SVG is uploaded
+ * Empty state shown when no site data is loaded
  */
-export const EmptyState = memo(function EmptyState() {
+export const EmptyState = memo(function EmptyState({ onOpenSidebar }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-4">
-      <div className="glass rounded-3xl p-8 sm:p-10 shadow-2xl text-center max-w-md animate-fade-in">
-        {/* Logo */}
-        <div className="w-20 h-20 rounded-2xl bg-linear-to-br from-emerald-400 to-green-600 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/30">
-          <svg
-            className="w-10 h-10 text-white"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={1.5}
+    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
+      <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl p-8 max-w-md mx-4 pointer-events-auto animate-fade-in">
+        <div className="text-center">
+          <div className="w-16 h-16 mx-auto mb-4 bg-emerald-100 rounded-2xl flex items-center justify-center">
+            <DxfIcon className="w-8 h-8 text-emerald-600" />
+          </div>
+
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Welcome to PlotMap
+          </h2>
+          <p className="text-gray-600 mb-6 text-sm leading-relaxed">
+            Import your AutoCAD DXF file to visualize and manage plots on an
+            interactive map.
+          </p>
+
+          <button
+            onClick={onOpenSidebar}
+            className="inline-flex items-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-500/20 btn-press"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z"
-            />
-          </svg>
-        </div>
+            <UploadIcon className="w-5 h-5" />
+            Import DXF File
+          </button>
 
-        {/* Title */}
-        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3">
-          Welcome to <span className="gradient-text">PlotMap</span>
-        </h2>
-
-        {/* Description */}
-        <p className="text-gray-600 mb-8 leading-relaxed">
-          Upload your site plan SVG to get started. Make sure your plot elements
-          are named{" "}
-          <code className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md text-sm font-mono">
-            plot-1
-          </code>{" "}
-          ,{" "}
-          <code className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md text-sm font-mono">
-            plot-2
-          </code>{" "}
-          etc.
-        </p>
-
-        {/* Steps */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 text-sm">
-          <Step number={1} text="Open sidebar" />
-          <Arrow />
-          <Step number={2} text="Upload SVG" />
-          <Arrow />
-          <Step number={3} text="Configure plots" />
+          <div className="mt-6 pt-6 border-t border-gray-100">
+            <p className="text-xs text-gray-500 mb-3">How it works:</p>
+            <div className="flex flex-col gap-2 text-left">
+              <Step number={1} text="Get DXF file from AutoCAD designer" />
+              <Step number={2} text="Upload and select plot layer" />
+              <Step number={3} text="Enter site coordinates from Google Maps" />
+              <Step number={4} text="Plots appear on the map!" />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -58,25 +45,49 @@ export const EmptyState = memo(function EmptyState() {
 
 function Step({ number, text }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center">
+    <div className="flex items-center gap-2 text-xs text-gray-600">
+      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-[10px]">
         {number}
       </span>
-      <span className="text-gray-700 font-medium">{text}</span>
+      {text}
     </div>
   );
 }
 
-function Arrow() {
+function DxfIcon({ className }) {
   return (
     <svg
-      className="w-4 h-4 text-gray-300 hidden sm:block"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
-      strokeWidth={2}
     >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"
+      />
+    </svg>
+  );
+}
+
+function UploadIcon({ className }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+      />
     </svg>
   );
 }
