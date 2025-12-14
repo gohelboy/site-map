@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { STATUS_COLORS } from "../constants/mapConstants";
 
 /**
- * SVG overlay component for Google Maps
- * Renders site plan SVG as a geo-bounded overlay with clickable plots
+ * Performant SVG overlay for Google Maps
+ * Uses direct DOM manipulation for optimal performance
  */
-export function SitePlanOverlay({
+export const SitePlanOverlay = memo(function SitePlanOverlay({
   map,
   bounds,
   plots,
@@ -20,7 +20,7 @@ export function SitePlanOverlay({
   const contentBuilt = useRef(false);
   const propsRef = useRef({ plots, selectedPlotId, onPlotClick });
 
-  // Create LatLngBounds object
+  // Memoized LatLngBounds
   const boundsObj = useMemo(() => {
     if (!window.google?.maps) return null;
     const sw = new window.google.maps.LatLng(bounds.south, bounds.west);
@@ -28,7 +28,7 @@ export function SitePlanOverlay({
     return new window.google.maps.LatLngBounds(sw, ne);
   }, [bounds.south, bounds.west, bounds.north, bounds.east]);
 
-  // Update styles when selection changes
+  // Update styles without rebuilding - performance optimization
   useEffect(() => {
     propsRef.current = { plots, selectedPlotId, onPlotClick };
     if (containerRef.current) {
@@ -119,10 +119,10 @@ export function SitePlanOverlay({
   }, [map, boundsObj]);
 
   return null;
-}
+});
 
 /**
- * Build SVG content in container
+ * Build SVG content with optimized styles
  */
 function buildSvgContent(
   container,
@@ -134,14 +134,14 @@ function buildSvgContent(
 ) {
   const baseStyles = `
     #background, [id="background"] {
-      fill: rgba(200, 200, 200, 0.85) !important;
+      fill: rgba(200, 200, 200, 0.9) !important;
       stroke: #666 !important;
       stroke-width: 1px;
       vector-effect: non-scaling-stroke;
     }
     svg > g > path:not([id^="plot-"]):not(#background),
     svg > g > rect:not([id^="plot-"]) {
-      fill: rgba(220, 220, 220, 0.9);
+      fill: rgba(220, 220, 220, 0.95);
       stroke: #888;
       stroke-width: 1px;
       vector-effect: non-scaling-stroke;
@@ -150,7 +150,10 @@ function buildSvgContent(
       vector-effect: non-scaling-stroke;
       pointer-events: auto;
       cursor: pointer;
-      transition: fill 0.15s ease;
+      transition: fill 0.15s ease, stroke-width 0.15s ease;
+    }
+    [id^="plot-"]:hover {
+      filter: brightness(1.1);
     }
   `;
 
@@ -169,18 +172,22 @@ function buildSvgContent(
 
   updatePlotStyles(container, plots, selectedPlotId);
 
-  // Add click handlers
-  container.querySelectorAll("[id^='plot-']").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const plot = plots.find((p) => p.svgId === el.id);
-      if (plot && onPlotClick) onPlotClick(plot);
+  // Add optimized click handlers using event delegation
+  const svg = container.querySelector("svg");
+  if (svg) {
+    svg.addEventListener("click", (e) => {
+      const plotEl = e.target.closest("[id^='plot-']");
+      if (plotEl) {
+        e.stopPropagation();
+        const plot = plots.find((p) => p.svgId === plotEl.id);
+        if (plot && onPlotClick) onPlotClick(plot);
+      }
     });
-  });
+  }
 }
 
 /**
- * Update plot element styles
+ * Update plot styles efficiently
  */
 function updatePlotStyles(container, plots, selectedPlotId) {
   plots.forEach((p) => {
