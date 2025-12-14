@@ -9,14 +9,15 @@ import {
   SITE_PLAN_VIEWBOX,
 } from "../constants/mapConstants";
 import { useMap } from "../hooks/useMap";
+import { useSvgPlots } from "../hooks/useSvgPlots";
 import { PlotInfoCard } from "./PlotInfoCard";
 import { SitePlanOverlay } from "./SitePlanOverlay";
 
 // Convert SVG rect position to lat/lng for popup placement
-function getPopupPosition(plot) {
+function getPopupPosition(plot, viewBox, bounds) {
   if (!plot?.svgRect) return null;
 
-  const vbParts = SITE_PLAN_VIEWBOX.split(" ").map(Number);
+  const vbParts = viewBox.split(" ").map(Number);
   const vbWidth = vbParts[2] || 1000;
   const vbHeight = vbParts[3] || 1000;
 
@@ -24,12 +25,12 @@ function getPopupPosition(plot) {
   const centerX = x + width / 2;
   const topY = y;
 
-  const lngRange = SITE_BOUNDS.east - SITE_BOUNDS.west;
-  const latRange = SITE_BOUNDS.north - SITE_BOUNDS.south;
+  const lngRange = bounds.east - bounds.west;
+  const latRange = bounds.north - bounds.south;
 
   return {
-    lat: SITE_BOUNDS.north - (topY / vbHeight) * latRange,
-    lng: SITE_BOUNDS.west + (centerX / vbWidth) * lngRange,
+    lat: bounds.north - (topY / vbHeight) * latRange,
+    lng: bounds.west + (centerX / vbWidth) * lngRange,
   };
 }
 
@@ -38,10 +39,21 @@ export function Map() {
   const [selectedPlotId, setSelectedPlotId] = useState(null);
   const [map, setMap] = useState(null);
 
-  const selectedPlot = PLOTS_DATA.find((p) => p.id === selectedPlotId) || null;
-  const popupPosition = selectedPlot ? getPopupPosition(selectedPlot) : null;
+  // Auto-extract plot geometry from SVG
+  const { svgContent, svgViewBox, plots, loading } = useSvgPlots(
+    SITE_PLAN_SVG_URL,
+    PLOTS_DATA
+  );
 
-  if (!isLoaded) {
+  console.log("svgViewBox", svgViewBox);
+
+  const activeViewBox = svgViewBox || SITE_PLAN_VIEWBOX;
+  const selectedPlot = plots.find((p) => p.id === selectedPlotId) || null;
+  const popupPosition = selectedPlot
+    ? getPopupPosition(selectedPlot, activeViewBox, SITE_BOUNDS)
+    : null;
+
+  if (!isLoaded || loading) {
     return (
       <div className="h-full flex items-center justify-center bg-gray-100">
         <p className="text-xl text-gray-600 animate-pulse">Loading Map...</p>
@@ -61,11 +73,12 @@ export function Map() {
       <SitePlanOverlay
         map={map}
         bounds={SITE_BOUNDS}
-        plots={PLOTS_DATA}
+        plots={plots}
         selectedPlotId={selectedPlotId}
         onPlotClick={(plot) => setSelectedPlotId(plot?.id ?? null)}
         viewBox={SITE_PLAN_VIEWBOX}
-        svgUrl={SITE_PLAN_SVG_URL}
+        svgContent={svgContent}
+        svgViewBox={svgViewBox}
       />
 
       {selectedPlot && popupPosition && (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 
 /**
@@ -12,13 +12,12 @@ export function SitePlanOverlay({
   selectedPlotId,
   onPlotClick,
   viewBox,
-  svgUrl,
+  svgContent,
+  svgViewBox,
 }) {
   const overlayRef = useRef(null);
   const containerRef = useRef(null);
   const reactRootRef = useRef(null);
-  const [svgContent, setSvgContent] = useState(null);
-  const [svgViewBox, setSvgViewBox] = useState(null);
 
   // Create LatLngBounds object
   const boundsObj = useMemo(() => {
@@ -27,35 +26,6 @@ export function SitePlanOverlay({
     const ne = new window.google.maps.LatLng(bounds.north, bounds.east);
     return new window.google.maps.LatLngBounds(sw, ne);
   }, [bounds.south, bounds.west, bounds.north, bounds.east]);
-
-  // Load SVG file
-  useEffect(() => {
-    if (!svgUrl) return;
-
-    let cancelled = false;
-
-    fetch(svgUrl)
-      .then((res) => res.text())
-      .then((text) => {
-        if (cancelled) return;
-        const doc = new DOMParser().parseFromString(text, "image/svg+xml");
-        const svg = doc.querySelector("svg");
-        if (svg) {
-          setSvgViewBox(svg.getAttribute("viewBox") || null);
-          setSvgContent(svg.innerHTML);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSvgContent(null);
-          setSvgViewBox(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [svgUrl]);
 
   // Create and manage the overlay
   useEffect(() => {
