@@ -1,31 +1,15 @@
-import { SITE_BOUNDS, SITE_PLAN_VIEWBOX } from "../constants/mapConstants";
+import { svgToLatLng } from "../utils/coordinates";
+import { PLOT_STATUS } from "../constants/mapConstants";
 
-// Calculate lat/lng from SVG rect coordinates
-function getCoords(plot) {
-  if (!plot?.svgRect) return null;
-
-  const [, , vbWidth, vbHeight] = SITE_PLAN_VIEWBOX.split(" ").map(Number);
-  const { x, y, width, height } = plot.svgRect;
-
-  const centerX = x + width / 2;
-  const centerY = y + height / 2;
-
-  return {
-    lat:
-      SITE_BOUNDS.north -
-      (centerY / vbHeight) * (SITE_BOUNDS.north - SITE_BOUNDS.south),
-    lng:
-      SITE_BOUNDS.west +
-      (centerX / vbWidth) * (SITE_BOUNDS.east - SITE_BOUNDS.west),
-  };
-}
-
-export function PlotInfoCard({ plot }) {
-  const isAvailable = plot.status === "AVAILABLE";
-  const coords = getCoords(plot);
+/**
+ * Plot information card shown in InfoWindow
+ */
+export function PlotInfoCard({ plot, bounds, viewBox }) {
+  const isAvailable = plot.status === PLOT_STATUS.AVAILABLE;
+  const coords = svgToLatLng(plot.svgRect, viewBox, bounds, "center");
 
   return (
-    <div className="font-sans auto overflow-hidden rounded-xl bg-white">
+    <div className="font-sans overflow-hidden rounded-xl bg-white">
       {/* Header */}
       <div
         className={`px-4 pt-4 pb-3 ${
@@ -39,14 +23,7 @@ export function PlotInfoCard({ plot }) {
             <p className="text-white/80 text-xs font-medium">Plot</p>
             <h3 className="text-white font-bold text-lg">{plot.title}</h3>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-bold uppercase text-white">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isAvailable ? "bg-emerald-200" : "bg-rose-200"
-              }`}
-            />
-            {plot.status}
-          </span>
+          <StatusBadge status={plot.status} />
         </div>
       </div>
 
@@ -111,29 +88,49 @@ export function PlotInfoCard({ plot }) {
               }
               title="Navigate"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.5}
-                stroke="currentColor"
-                className="w-5 h-5"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"
-                />
-              </svg>
+              <LocationIcon />
             </button>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+function StatusBadge({ status }) {
+  const isAvailable = status === PLOT_STATUS.AVAILABLE;
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-bold uppercase text-white">
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          isAvailable ? "bg-emerald-200" : "bg-rose-200"
+        }`}
+      />
+      {status}
+    </span>
+  );
+}
+
+function LocationIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+      strokeWidth={1.5}
+      stroke="currentColor"
+      className="w-5 h-5"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"
+      />
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"
+      />
+    </svg>
   );
 }

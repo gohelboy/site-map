@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
-import { createRoot } from "react-dom/client";
+import { STATUS_COLORS } from "../constants/mapConstants";
 
 /**
- * Renders a site plan SVG as a geo-bounded overlay on Google Maps.
- * Each plot element (with id="plot-X") becomes clickable.
+ * SVG overlay component for Google Maps
+ * Renders site plan SVG as a geo-bounded overlay with clickable plots
  */
 export function SitePlanOverlay({
   map,
@@ -17,7 +17,8 @@ export function SitePlanOverlay({
 }) {
   const overlayRef = useRef(null);
   const containerRef = useRef(null);
-  const reactRootRef = useRef(null);
+  const contentBuilt = useRef(false);
+  const propsRef = useRef({ plots, selectedPlotId, onPlotClick });
 
   // Create LatLngBounds object
   const boundsObj = useMemo(() => {
@@ -27,9 +28,37 @@ export function SitePlanOverlay({
     return new window.google.maps.LatLngBounds(sw, ne);
   }, [bounds.south, bounds.west, bounds.north, bounds.east]);
 
-  // Create and manage the overlay
+  // Update styles when selection changes
+  useEffect(() => {
+    propsRef.current = { plots, selectedPlotId, onPlotClick };
+    if (containerRef.current) {
+      updatePlotStyles(containerRef.current, plots, selectedPlotId);
+    }
+  }, [plots, selectedPlotId, onPlotClick]);
+
+  // Build SVG content when it changes
+  useEffect(() => {
+    if (!containerRef.current || !svgContent) return;
+    const activeViewBox = svgViewBox || viewBox;
+    buildSvgContent(
+      containerRef.current,
+      svgContent,
+      activeViewBox,
+      plots,
+      selectedPlotId,
+      onPlotClick
+    );
+    contentBuilt.current = true;
+  }, [svgContent, svgViewBox, viewBox]);
+
+  // Create overlay once
   useEffect(() => {
     if (!map || !boundsObj) return;
+
+    if (overlayRef.current) {
+      overlayRef.current.setMap(null);
+      contentBuilt.current = false;
+    }
 
     class SvgOverlay extends window.google.maps.OverlayView {
       onAdd() {
@@ -37,10 +66,21 @@ export function SitePlanOverlay({
         div.style.position = "absolute";
         div.style.pointerEvents = "none";
         containerRef.current = div;
-
         this.getPanes().overlayMouseTarget.appendChild(div);
-        reactRootRef.current = createRoot(div);
-        this.draw();
+
+        if (svgContent && !contentBuilt.current) {
+          const activeViewBox = svgViewBox || viewBox;
+          const { plots, selectedPlotId, onPlotClick } = propsRef.current;
+          buildSvgContent(
+            div,
+            svgContent,
+            activeViewBox,
+            plots,
+            selectedPlotId,
+            onPlotClick
+          );
+          contentBuilt.current = true;
+        }
       }
 
       draw() {
@@ -55,85 +95,14 @@ export function SitePlanOverlay({
         div.style.top = `${ne.y}px`;
         div.style.width = `${ne.x - sw.x}px`;
         div.style.height = `${sw.y - ne.y}px`;
-
-        // Generate CSS for plot styling
-        const plotStyles = plots
-          .map((p) => {
-            const isSelected = selectedPlotId === p.id;
-            const isAvailable = p.status === "AVAILABLE";
-            const stroke = isAvailable ? "#22c55e" : "#ef4444";
-            const fill = isSelected
-              ? isAvailable
-                ? "rgba(34,197,94,0.25)"
-                : "rgba(239,68,68,0.25)"
-              : "transparent";
-            const strokeWidth = isSelected ? 3 : 2;
-
-            return `#${CSS.escape(p.svgId)} { 
-              stroke: ${stroke}; 
-              fill: ${fill}; 
-              stroke-width: ${strokeWidth}px; 
-              vector-effect: non-scaling-stroke;
-              pointer-events: auto;
-              cursor: pointer;
-            }`;
-          })
-          .join("\n");
-
-        const handleClick = (e) => {
-          const el = e.target.closest?.("[id^='plot-']");
-          if (!el) return;
-          const plot = plots.find((p) => p.svgId === el.id);
-          if (plot) {
-            e.stopPropagation();
-            onPlotClick(plot);
-          }
-        };
-
-        const activeViewBox = svgViewBox || viewBox;
-
-        reactRootRef.current.render(
-          <svg
-            viewBox={activeViewBox}
-            width="100%"
-            height="100%"
-            preserveAspectRatio="none"
-            style={{ display: "block", pointerEvents: "none" }}
-            onClick={handleClick}
-          >
-            <style>{plotStyles}</style>
-            {svgContent ? (
-              <g
-                dangerouslySetInnerHTML={{ __html: svgContent }}
-                style={{ pointerEvents: "auto" }}
-              />
-            ) : (
-              // Fallback: render rectangles from plot data
-              plots.map((p) => (
-                <rect
-                  key={p.svgId}
-                  id={p.svgId}
-                  x={p.svgRect?.x ?? 0}
-                  y={p.svgRect?.y ?? 0}
-                  width={p.svgRect?.width ?? 0}
-                  height={p.svgRect?.height ?? 0}
-                  rx="8"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onPlotClick(p);
-                  }}
-                />
-              ))
-            )}
-          </svg>
-        );
       }
 
       onRemove() {
-        reactRootRef.current?.unmount();
-        containerRef.current?.remove();
-        reactRootRef.current = null;
-        containerRef.current = null;
+        if (containerRef.current) {
+          containerRef.current.remove();
+          containerRef.current = null;
+          contentBuilt.current = false;
+        }
       }
     }
 
@@ -141,19 +110,88 @@ export function SitePlanOverlay({
     overlayRef.current.setMap(map);
 
     return () => {
-      overlayRef.current?.setMap(null);
-      overlayRef.current = null;
+      if (overlayRef.current) {
+        overlayRef.current.setMap(null);
+        overlayRef.current = null;
+        contentBuilt.current = false;
+      }
     };
-  }, [
-    map,
-    boundsObj,
-    plots,
-    selectedPlotId,
-    onPlotClick,
-    viewBox,
-    svgContent,
-    svgViewBox,
-  ]);
+  }, [map, boundsObj]);
 
   return null;
+}
+
+/**
+ * Build SVG content in container
+ */
+function buildSvgContent(
+  container,
+  svgContent,
+  activeViewBox,
+  plots,
+  selectedPlotId,
+  onPlotClick
+) {
+  const baseStyles = `
+    #background, [id="background"] {
+      fill: rgba(200, 200, 200, 0.85) !important;
+      stroke: #666 !important;
+      stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+    }
+    svg > g > path:not([id^="plot-"]):not(#background),
+    svg > g > rect:not([id^="plot-"]) {
+      fill: rgba(220, 220, 220, 0.9);
+      stroke: #888;
+      stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+    }
+    [id^="plot-"] {
+      vector-effect: non-scaling-stroke;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: fill 0.15s ease;
+    }
+  `;
+
+  container.innerHTML = `
+    <svg 
+      viewBox="${activeViewBox}" 
+      width="100%" 
+      height="100%" 
+      preserveAspectRatio="none"
+      style="display: block; pointer-events: none;"
+    >
+      <style id="plot-styles">${baseStyles}</style>
+      <g style="pointer-events: auto;">${svgContent}</g>
+    </svg>
+  `;
+
+  updatePlotStyles(container, plots, selectedPlotId);
+
+  // Add click handlers
+  container.querySelectorAll("[id^='plot-']").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const plot = plots.find((p) => p.svgId === el.id);
+      if (plot && onPlotClick) onPlotClick(plot);
+    });
+  });
+}
+
+/**
+ * Update plot element styles
+ */
+function updatePlotStyles(container, plots, selectedPlotId) {
+  plots.forEach((p) => {
+    const el = container.querySelector(`#${CSS.escape(p.svgId)}`);
+    if (!el) return;
+
+    const isSelected = selectedPlotId === p.id;
+    const colors = STATUS_COLORS[p.status] || STATUS_COLORS.AVAILABLE;
+
+    el.style.stroke = colors.stroke;
+    el.style.fill = isSelected ? colors.fill : colors.fillTransparent;
+    el.style.strokeWidth = isSelected ? "3px" : "2px";
+  });
 }

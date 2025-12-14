@@ -1,59 +1,90 @@
 import { GoogleMap, InfoWindow } from "@react-google-maps/api";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  DEFAULT_CENTER,
+  DEFAULT_SITE_CONFIG,
+  DEFAULT_ZOOM,
+  FIT_BOUNDS_PADDING,
   MAP_OPTIONS,
-  PLOTS_DATA,
-  SITE_BOUNDS,
-  SITE_PLAN_SVG_URL,
-  SITE_PLAN_VIEWBOX,
 } from "../constants/mapConstants";
 import { useMap } from "../hooks/useMap";
 import { useSvgPlots } from "../hooks/useSvgPlots";
+import { svgToLatLng, createLatLngBounds } from "../utils/coordinates";
 import { PlotInfoCard } from "./PlotInfoCard";
+import { Sidebar } from "./Sidebar";
 import { SitePlanOverlay } from "./SitePlanOverlay";
+import { EmptyState } from "./EmptyState";
+import { CenterButton } from "./CenterButton";
 
-// Convert SVG rect position to lat/lng for popup placement
-function getPopupPosition(plot, viewBox, bounds) {
-  if (!plot?.svgRect) return null;
-
-  const vbParts = viewBox.split(" ").map(Number);
-  const vbWidth = vbParts[2] || 1000;
-  const vbHeight = vbParts[3] || 1000;
-
-  const { x, y, width } = plot.svgRect;
-  const centerX = x + width / 2;
-  const topY = y;
-
-  const lngRange = bounds.east - bounds.west;
-  const latRange = bounds.north - bounds.south;
-
-  return {
-    lat: bounds.north - (topY / vbHeight) * latRange,
-    lng: bounds.west + (centerX / vbWidth) * lngRange,
-  };
-}
-
+/**
+ * Main Map component
+ * Manages site configuration, plot selection, and map display
+ */
 export function Map() {
   const { isLoaded } = useMap();
   const [selectedPlotId, setSelectedPlotId] = useState(null);
   const [map, setMap] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [siteConfig, setSiteConfig] = useState(DEFAULT_SITE_CONFIG);
+  const [plotOverrides, setPlotOverrides] = useState({});
 
   // Auto-extract plot geometry from SVG
-  const { svgContent, svgViewBox, plots, loading } = useSvgPlots(
-    SITE_PLAN_SVG_URL,
-    PLOTS_DATA
-  );
+  const {
+    svgContent,
+    svgViewBox,
+    plots: autoPlots,
+    loading,
+  } = useSvgPlots(siteConfig.svgUrl);
 
-  console.log("svgViewBox", svgViewBox);
+  // Merge auto-detected plots with user overrides
+  const plots = autoPlots.map((plot) => ({
+    ...plot,
+    ...plotOverrides[plot.id],
+  }));
 
-  const activeViewBox = svgViewBox || SITE_PLAN_VIEWBOX;
+  const activeViewBox = svgViewBox || siteConfig.viewBox;
   const selectedPlot = plots.find((p) => p.id === selectedPlotId) || null;
+
+  // Calculate popup position
   const popupPosition = selectedPlot
-    ? getPopupPosition(selectedPlot, activeViewBox, SITE_BOUNDS)
+    ? svgToLatLng(selectedPlot.svgRect, activeViewBox, siteConfig.bounds)
     : null;
 
-  if (!isLoaded || loading) {
+  // Fit map to site bounds
+  const fitToSite = useCallback(() => {
+    if (!map || !siteConfig.bounds) return;
+    const bounds = createLatLngBounds(siteConfig.bounds);
+    if (bounds) {
+      map.fitBounds(bounds, FIT_BOUNDS_PADDING);
+    }
+  }, [map, siteConfig.bounds]);
+
+  // Auto-fit when SVG is loaded or bounds change
+  useEffect(() => {
+    if (siteConfig.svgUrl && map) {
+      const timer = setTimeout(fitToSite, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [siteConfig.svgUrl, siteConfig.bounds, map, fitToSite]);
+
+  // Handle plot updates from sidebar
+  const handlePlotUpdate = useCallback((plotId, updates) => {
+    setPlotOverrides((prev) => ({
+      ...prev,
+      [plotId]: { ...prev[plotId], ...updates },
+    }));
+  }, []);
+
+  // Handle plot selection
+  const handlePlotClick = useCallback((plot) => {
+    setSelectedPlotId(plot?.id ?? null);
+  }, []);
+
+  // Clear selection
+  const clearSelection = useCallback(() => {
+    setSelectedPlotId(null);
+  }, []);
+
+  if (!isLoaded) {
     return (
       <div className="h-full flex items-center justify-center bg-gray-100">
         <p className="text-xl text-gray-600 animate-pulse">Loading Map...</p>
@@ -62,37 +93,60 @@ export function Map() {
   }
 
   return (
-    <GoogleMap
-      mapContainerStyle={{ width: "100%", height: "100%" }}
-      center={DEFAULT_CENTER}
-      zoom={18}
-      options={MAP_OPTIONS}
-      onClick={() => setSelectedPlotId(null)}
-      onLoad={setMap}
-    >
-      <SitePlanOverlay
-        map={map}
-        bounds={SITE_BOUNDS}
+    <div className="relative h-full">
+      <Sidebar
+        siteConfig={siteConfig}
+        onSiteConfigChange={setSiteConfig}
         plots={plots}
-        selectedPlotId={selectedPlotId}
-        onPlotClick={(plot) => setSelectedPlotId(plot?.id ?? null)}
-        viewBox={SITE_PLAN_VIEWBOX}
+        onPlotUpdate={handlePlotUpdate}
+        isOpen={sidebarOpen}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
         svgContent={svgContent}
         svgViewBox={svgViewBox}
+        onCenterMap={fitToSite}
       />
 
-      {selectedPlot && popupPosition && (
-        <InfoWindow
-          position={popupPosition}
-          onCloseClick={() => setSelectedPlotId(null)}
-          options={{
-            pixelOffset: new window.google.maps.Size(0, 5),
-            maxWidth: 360,
-          }}
-        >
-          <PlotInfoCard plot={selectedPlot} />
-        </InfoWindow>
-      )}
-    </GoogleMap>
+      <GoogleMap
+        mapContainerStyle={{ width: "100%", height: "100%" }}
+        center={siteConfig.center}
+        zoom={DEFAULT_ZOOM}
+        options={MAP_OPTIONS}
+        onClick={clearSelection}
+        onLoad={setMap}
+      >
+        {siteConfig.svgUrl && !loading && (
+          <SitePlanOverlay
+            map={map}
+            bounds={siteConfig.bounds}
+            plots={plots}
+            selectedPlotId={selectedPlotId}
+            onPlotClick={handlePlotClick}
+            viewBox={siteConfig.viewBox}
+            svgContent={svgContent}
+            svgViewBox={svgViewBox}
+          />
+        )}
+
+        {selectedPlot && popupPosition && (
+          <InfoWindow
+            position={popupPosition}
+            onCloseClick={clearSelection}
+            options={{
+              pixelOffset: new window.google.maps.Size(0, 5),
+              maxWidth: 360,
+            }}
+          >
+            <PlotInfoCard
+              plot={selectedPlot}
+              bounds={siteConfig.bounds}
+              viewBox={activeViewBox}
+            />
+          </InfoWindow>
+        )}
+      </GoogleMap>
+
+      {siteConfig.svgUrl && <CenterButton onClick={fitToSite} />}
+      {!siteConfig.svgUrl && <EmptyState />}
+    </div>
   );
 }

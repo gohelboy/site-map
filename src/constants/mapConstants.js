@@ -1,6 +1,7 @@
-// ===========================================
-// Google Maps Configuration
-// ===========================================
+/**
+ * Google Maps Configuration
+ * Central configuration for map settings and defaults
+ */
 
 export const GOOGLE_MAPS_API_KEY =
   import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
@@ -21,89 +22,52 @@ export const MAP_OPTIONS = {
   ],
 };
 
-// ===========================================
-// TOWER CHOK Configuration (from KML)
-// ===========================================
+export const DEFAULT_ZOOM = 19;
+export const FIT_BOUNDS_PADDING = 50;
 
-const TOWER_CHOK = {
-  name: "Tower Chok",
-  center: { lat: 20.90935431, lng: 70.36553543 },
-  svgUrl: "/tower-chok.svg",
-  viewBox: "0 0 530 1048",
+/**
+ * Default site configuration
+ * Used when no site is loaded
+ */
+export const DEFAULT_SITE_CONFIG = {
+  name: "New Site",
+  svgUrl: "",
+  viewBox: "0 0 1000 1000",
+  center: { lat: 20.90935, lng: 70.36553 },
   bounds: {
-    north: 20.90978495,
-    south: 20.90892368,
-    east: 70.36576645,
-    west: 70.36530442,
+    north: 20.90978,
+    south: 20.90892,
+    east: 70.36577,
+    west: 70.3653,
   },
-  plots: [
-    {
-      id: 1,
-      svgId: "plot-1",
-      title: "Shop 1",
-      status: "AVAILABLE",
-      price: "₹15,00,000",
-      size: "800 sqft",
-      description: "Ground floor shop, main road facing.",
-    },
-    {
-      id: 2,
-      svgId: "plot-2",
-      title: "Shop 2",
-      status: "SOLD",
-      price: "₹14,50,000",
-      size: "780 sqft",
-      description: "Ground floor shop.",
-    },
-    {
-      id: 3,
-      svgId: "plot-3",
-      title: "Shop 3",
-      status: "AVAILABLE",
-      price: "₹14,00,000",
-      size: "760 sqft",
-      description: "Ground floor shop.",
-    },
-    {
-      id: 4,
-      svgId: "plot-4",
-      title: "Shop 4",
-      status: "AVAILABLE",
-      price: "₹13,50,000",
-      size: "750 sqft",
-      description: "Ground floor shop, near temple.",
-    },
-    {
-      id: 5,
-      svgId: "plot-5",
-      title: "Shop 5",
-      status: "SOLD",
-      price: "₹25,00,000",
-      size: "1,500 sqft",
-      description: "Large L-shaped commercial space.",
-    },
-  ],
 };
 
-// ===========================================
-// All Sites
-// ===========================================
-
-export const SITES = {
-  towerChok: TOWER_CHOK,
+/**
+ * Plot status options
+ */
+export const PLOT_STATUS = {
+  AVAILABLE: "AVAILABLE",
+  SOLD: "SOLD",
+  RESERVED: "RESERVED",
 };
 
-// ===========================================
-// Active Site (change this to switch sites)
-// ===========================================
-
-export const ACTIVE_SITE_KEY = "towerChok";
-
-// Exported config for active site
-const ACTIVE_SITE = SITES[ACTIVE_SITE_KEY];
-
-export const DEFAULT_CENTER = ACTIVE_SITE.center;
-export const SITE_PLAN_SVG_URL = ACTIVE_SITE.svgUrl;
-export const SITE_PLAN_VIEWBOX = ACTIVE_SITE.viewBox;
-export const SITE_BOUNDS = ACTIVE_SITE.bounds;
-export const PLOTS_DATA = ACTIVE_SITE.plots;
+/**
+ * Status colors for plots
+ */
+export const STATUS_COLORS = {
+  AVAILABLE: {
+    stroke: "#22c55e",
+    fill: "rgba(34,197,94,0.25)",
+    fillTransparent: "transparent",
+  },
+  SOLD: {
+    stroke: "#ef4444",
+    fill: "rgba(239,68,68,0.25)",
+    fillTransparent: "transparent",
+  },
+  RESERVED: {
+    stroke: "#f59e0b",
+    fill: "rgba(245,158,11,0.25)",
+    fillTransparent: "transparent",
+  },
+};
