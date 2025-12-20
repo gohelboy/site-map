@@ -10,17 +10,17 @@ export function useMapLayers(mapInstanceRef, mapType, imageLayerRef = null) {
   useEffect(() => {
     if (!mapInstanceRef.current) return;
 
-    const hasImage = imageLayerRef?.current?.getVisible();
-
+    // Always show base layers - image will overlay on top
+    // This ensures map is always visible even if image fails to load
     const layers = mapInstanceRef.current.getLayers().getArray();
     layers.forEach((layer) => {
       const name = layer.get("name");
       if (name === "satellite") {
-        // Show satellite only if no image and mapType is satellite
-        layer.setVisible(mapType === "satellite" && !hasImage);
+        // Show satellite if mapType is satellite
+        layer.setVisible(mapType === "satellite");
       } else if (name === "street") {
-        // Show street only if no image and mapType is street
-        layer.setVisible(mapType === "street" && !hasImage);
+        // Show street if mapType is street
+        layer.setVisible(mapType === "street");
       }
     });
   }, [mapInstanceRef, mapType, imageLayerRef]);

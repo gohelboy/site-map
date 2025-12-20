@@ -1,8 +1,7 @@
 import { memo } from "react";
 import {
   Upload,
-  FileText,
-  Check,
+  Image as ImageIcon,
   Info,
   MapPin,
   Compass,
@@ -22,33 +21,26 @@ export const SiteConfigForm = memo(function SiteConfigForm({
 
   return (
     <div className="space-y-6">
-      {/* DXF Upload */}
+      {/* Image Upload */}
       <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
         <label className="block text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
           <Upload className="w-4 h-4 text-gray-400" />
-          Import Site Plan
+          Upload Site Plan Image
         </label>
 
-        {/* DXF Upload Button */}
+        {/* Image Upload Button */}
         <button
           onClick={onOpenDxfModal}
           className="w-full flex flex-col items-center justify-center p-6 border-2 border-dashed border-emerald-300 bg-emerald-50 rounded-xl hover:border-emerald-500 hover:bg-emerald-100 transition-colors group"
         >
-          <FileText className="w-12 h-12 text-emerald-500 mb-3 group-hover:scale-110 transition-transform" />
+          <ImageIcon className="w-12 h-12 text-emerald-500 mb-3 group-hover:scale-110 transition-transform" />
           <span className="text-base font-semibold text-emerald-700">
-            Upload AutoCAD DXF
+            Upload Site Plan Image
           </span>
           <span className="text-xs text-emerald-600 mt-1">
-            Import site plan from CAD software
+            Upload and position your site plan image
           </span>
         </button>
-
-        {geojsonData && (
-          <p className="text-xs text-emerald-600 mt-3 flex items-center gap-1">
-            <Check className="w-4 h-4" />
-            {plotCount} plots loaded
-          </p>
-        )}
       </div>
 
       {/* How it works */}
@@ -62,25 +54,19 @@ export const SiteConfigForm = memo(function SiteConfigForm({
             <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
               1
             </span>
-            <span>Get DXF file from your AutoCAD designer</span>
+            <span>Upload your site plan image (PNG, JPG, etc.)</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
               2
             </span>
-            <span>Upload and select the layer containing plots</span>
+            <span>Enter corner coordinates from Google Maps</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
               3
             </span>
-            <span>Enter corner coordinates from Google Maps</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-700 text-[10px] flex items-center justify-center font-bold shrink-0 mt-0.5">
-              4
-            </span>
-            <span>Plots appear on the map automatically!</span>
+            <span>Image appears on the map at the specified position!</span>
           </li>
         </ul>
       </div>
@@ -143,37 +129,6 @@ export const SiteConfigForm = memo(function SiteConfigForm({
           </div>
         </div>
       </div>
-
-      {/* Stats */}
-      {geojsonData && (
-        <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-          <label className="block text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-gray-400" />
-            Site Statistics
-          </label>
-          <div className="grid grid-cols-3 gap-3">
-            <StatCard label="Total" value={plotCount} color="text-gray-700" />
-            <StatCard
-              label="Available"
-              value={
-                geojsonData.features.filter(
-                  (f) => f.properties.status === "AVAILABLE"
-                ).length
-              }
-              color="text-emerald-600"
-            />
-            <StatCard
-              label="Sold"
-              value={
-                geojsonData.features.filter(
-                  (f) => f.properties.status === "SOLD"
-                ).length
-              }
-              color="text-red-600"
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 });

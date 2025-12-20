@@ -1,27 +1,21 @@
 import "ol/ol.css";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 
 import { useMap } from "../hooks/useMap";
-import { usePlotSelection } from "../hooks/usePlotSelection";
 import { useMapLayers } from "../hooks/useMapLayers";
 import { useImageLayer } from "../hooks/useImageLayer";
-import { mergeGeoJSONWithOverrides } from "../utils/geojson";
-import { loadGeoJSONToSource, centerMapOnSource } from "../utils/mapUtils";
-import { createPlotStyle } from "../utils/plotStyle";
+import { centerMapOnSource } from "../utils/mapUtils";
 import { CenterButton } from "./CenterButton";
-import { DxfUploadModal } from "./DxfUploadModal";
+import { ImageUploadModal } from "./ImageUploadModal";
 import { EmptyState } from "./EmptyState";
 import { LayerSwitcher } from "./LayerSwitcher";
-import { PlotPopup } from "./PlotPopup";
 import { Sidebar } from "./Sidebar";
 
 export const MapContainer = memo(function MapContainer() {
   const mapRef = useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [geojsonData, setGeojsonData] = useState(null);
-  const [plotOverrides, setPlotOverrides] = useState({});
   const [mapType, setMapType] = useState("satellite");
-  const [dxfModalOpen, setDxfModalOpen] = useState(false);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
   const [imageData, setImageData] = useState(null); // { url, bounds, geoBounds }
   const [siteConfig, setSiteConfig] = useState({
     name: "",
@@ -31,9 +25,9 @@ export const MapContainer = memo(function MapContainer() {
   // Initialize map using custom hook
   const { mapInstanceRef, vectorSourceRef, vectorLayerRef } = useMap(mapRef);
 
-  // Handle plot selection using custom hook
-  const { selectedPlot, popupPosition, handleMapClick, closePopup } =
-    usePlotSelection(vectorLayerRef, mapInstanceRef);
+  // Plot selection disabled for now (image-only mode)
+  // const { selectedPlot, popupPosition, handleMapClick, closePopup } =
+  //   usePlotSelection(vectorLayerRef, mapInstanceRef);
 
   // Manage image layer
   const imageLayerRef = useImageLayer(mapInstanceRef, imageData);
@@ -41,39 +35,20 @@ export const MapContainer = memo(function MapContainer() {
   // Manage map layers
   useMapLayers(mapInstanceRef, mapType, imageLayerRef);
 
-  // Setup map event handlers
-  useEffect(() => {
-    if (!mapInstanceRef.current) return;
-
-    const map = mapInstanceRef.current;
-
-    // Handle click on map
-    map.on("click", handleMapClick);
-
-    // Change cursor on hover
-    map.on("pointermove", (event) => {
-      const pixel = map.getEventPixel(event.originalEvent);
-      const hit = map.hasFeatureAtPixel(pixel);
-      map.getTarget().style.cursor = hit ? "pointer" : "";
-    });
-
-    return () => {
-      map.un("click", handleMapClick);
-    };
-  }, [mapInstanceRef, handleMapClick]);
-
-  // Update vector source when geojsonData or overrides change
-  useEffect(() => {
-    if (!vectorSourceRef.current || !geojsonData) return;
-
-    const mergedData = mergeGeoJSONWithOverrides(geojsonData, plotOverrides);
-    loadGeoJSONToSource(vectorSourceRef.current, mergedData);
-
-    // Reset selection style
-    if (vectorLayerRef.current) {
-      vectorLayerRef.current.setStyle((f) => createPlotStyle(f, false));
-    }
-  }, [geojsonData, plotOverrides, vectorSourceRef, vectorLayerRef]);
+  // Map event handlers disabled for image-only mode
+  // useEffect(() => {
+  //   if (!mapInstanceRef.current) return;
+  //   const map = mapInstanceRef.current;
+  //   map.on("click", handleMapClick);
+  //   map.on("pointermove", (event) => {
+  //     const pixel = map.getEventPixel(event.originalEvent);
+  //     const hit = map.hasFeatureAtPixel(pixel);
+  //     map.getTarget().style.cursor = hit ? "pointer" : "";
+  //   });
+  //   return () => {
+  //     map.un("click", handleMapClick);
+  //   };
+  // }, [mapInstanceRef, handleMapClick]);
 
   // Center map on site
   const centerOnSite = useCallback(() => {
@@ -84,62 +59,21 @@ export const MapContainer = memo(function MapContainer() {
     );
   }, [mapInstanceRef, vectorSourceRef, imageLayerRef]);
 
-  // Handle DXF conversion result
-  const handleDxfConvert = useCallback(
+  // Handle image upload
+  const handleImageUpload = useCallback(
     (data) => {
-      // Handle both old format (just geojson) and new format (object with geojson, imageUrl, etc.)
-      if (data.geojson) {
-        setGeojsonData(data.geojson);
-        if (data.imageUrl && data.geoBounds) {
-          setImageData({
-            url: data.imageUrl,
-            bounds: data.imageBounds,
-            geoBounds: data.geoBounds,
-          });
-        } else {
-          setImageData(null);
-        }
-      } else {
-        // Legacy format - just GeoJSON
-        setGeojsonData(data);
-        setImageData(null);
-      }
-
-      setPlotOverrides({});
-      closePopup();
+      console.log("Image upload data:", data);
+      setImageData(data);
       setSiteConfig((prev) => ({
         ...prev,
-        name: prev.name || "Imported Site",
+        name: prev.name || "Site Plan",
       }));
 
-      // Center on new data after a short delay
-      setTimeout(() => {
-        centerOnSite();
-      }, 100);
+      // Center on image after image layer is set up
+      // The useImageLayer hook will handle centering automatically
     },
-    [centerOnSite, closePopup]
+    [centerOnSite, mapInstanceRef, imageLayerRef]
   );
-
-  // Handle plot update from sidebar
-  const handlePlotUpdate = useCallback((plotId, updates) => {
-    setPlotOverrides((prev) => ({
-      ...prev,
-      [plotId]: {
-        ...prev[plotId],
-        ...updates,
-      },
-    }));
-  }, []);
-
-  // Get plots list for sidebar (memoized for performance)
-  const plots = useMemo(() => {
-    if (!geojsonData?.features) return [];
-    return geojsonData.features.map((f) => ({
-      id: f.id,
-      ...f.properties,
-      ...plotOverrides[f.id],
-    }));
-  }, [geojsonData, plotOverrides]);
 
   return (
     <div className="relative h-full w-full">
@@ -147,20 +81,20 @@ export const MapContainer = memo(function MapContainer() {
       <Sidebar
         siteConfig={siteConfig}
         onSiteConfigChange={setSiteConfig}
-        plots={plots}
-        onPlotUpdate={handlePlotUpdate}
+        plots={[]}
+        onPlotUpdate={() => {}}
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
-        onOpenDxfModal={() => setDxfModalOpen(true)}
+        onOpenDxfModal={() => setImageModalOpen(true)}
         onCenterMap={centerOnSite}
-        geojsonData={geojsonData}
+        geojsonData={null}
       />
 
-      {/* DXF Upload Modal */}
-      <DxfUploadModal
-        isOpen={dxfModalOpen}
-        onClose={() => setDxfModalOpen(false)}
-        onConvert={handleDxfConvert}
+      {/* Image Upload Modal */}
+      <ImageUploadModal
+        isOpen={imageModalOpen}
+        onClose={() => setImageModalOpen(false)}
+        onImageUpload={handleImageUpload}
       />
 
       {/* Map Container */}
@@ -170,14 +104,14 @@ export const MapContainer = memo(function MapContainer() {
         style={{ background: "#1a1a2e" }}
       />
 
-      {/* Plot Popup */}
-      {selectedPlot && popupPosition && (
+      {/* Plot Popup - Disabled for image-only mode */}
+      {/* {selectedPlot && popupPosition && (
         <PlotPopup
           plot={selectedPlot}
           position={popupPosition}
           onClose={closePopup}
         />
-      )}
+      )} */}
 
       {/* Layer Switcher - Hide when image is shown */}
       {!imageData && (
@@ -185,12 +119,10 @@ export const MapContainer = memo(function MapContainer() {
       )}
 
       {/* Center Button */}
-      {geojsonData && <CenterButton onClick={centerOnSite} />}
+      {imageData && <CenterButton onClick={centerOnSite} />}
 
       {/* Empty State */}
-      {!geojsonData && (
-        <EmptyState onOpenSidebar={() => setSidebarOpen(true)} />
-      )}
+      {!imageData && <EmptyState onOpenSidebar={() => setSidebarOpen(true)} />}
     </div>
   );
 });

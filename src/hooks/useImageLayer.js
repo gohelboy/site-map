@@ -5,156 +5,160 @@ import { fromLonLat } from "ol/proj";
 import { fitMapToExtent } from "../utils/mapUtils";
 
 /**
- * Custom hook for managing image overlay layer
- * @param {object} mapInstanceRef - Reference to map instance
- * @param {object} imageData - Image data { url, geoBounds, bounds }
- * @returns {object} Image layer ref
+ * Custom hook to display an image on the OpenLayers map
+ *
+ * @param {object} mapInstanceRef - Reference to the map (from useMap hook)
+ * @param {object} imageData - Image data with:
+ *   - url: Image URL (can be base64 data URL)
+ *   - geoBounds: { sw: {lng, lat}, ne: {lng, lat} } - corners of the image
+ *   - bounds: { width, height } - image dimensions in pixels
+ *
+ * @returns {object} Reference to the image layer
  */
 export function useImageLayer(mapInstanceRef, imageData) {
+  // Store reference to the image layer so we can remove it later
   const imageLayerRef = useRef(null);
 
   useEffect(() => {
+    // Wait for map to be ready
     if (!mapInstanceRef.current) return;
 
-    // Create image layer if it doesn't exist
-    if (!imageLayerRef.current) {
-      const imageLayer = new ImageLayer({
-        visible: false,
-        properties: { name: "image" },
-      });
-      imageLayerRef.current = imageLayer;
-      mapInstanceRef.current.addLayer(imageLayer);
-    }
-
-    // If no image data, hide the layer
+    // If no image data, remove any existing image layer
     if (!imageData) {
-      imageLayerRef.current.setVisible(false);
+      if (imageLayerRef.current) {
+        mapInstanceRef.current.removeLayer(imageLayerRef.current);
+        imageLayerRef.current = null;
+      }
       return;
     }
 
+    // Get image data
     const { url, geoBounds, bounds } = imageData;
-    const { sw, ne } = geoBounds;
+    const { sw, ne } = geoBounds; // sw = southwest, ne = northeast
 
-    // Load image to get actual dimensions
+    // Step 1: Load the image to get its actual width and height
     const img = new Image();
-    img.onload = () => {
-      if (!mapInstanceRef.current || !imageLayerRef.current) return;
 
+    // When image loads, we can get its dimensions
+    img.onload = () => {
+      if (!mapInstanceRef.current) return;
+
+      // Get image dimensions (use actual image size or fallback to provided bounds)
       const imageWidth = img.width || bounds?.width || 1000;
       const imageHeight = img.height || bounds?.height || 1000;
+
+      // Calculate aspect ratio (width / height)
       const imageAspectRatio = imageWidth / imageHeight;
 
-      // Calculate geographic bounds
-      const geoWidth = ne.lng - sw.lng;
-      const geoHeight = ne.lat - sw.lat;
+      // Get geographic bounds
+      const geoWidth = ne.lng - sw.lng; // Longitude difference
+      const geoHeight = ne.lat - sw.lat; // Latitude difference
       const geoAspectRatio = geoWidth / geoHeight;
 
-      // Calculate extent preserving image aspect ratio
-      let imageExtent;
-      const centerLng = (sw.lng + ne.lng) / 2;
-      const centerLat = (sw.lat + ne.lat) / 2;
+      // Step 2: Convert geographic coordinates to map coordinates (EPSG:3857)
+      // This is needed because OpenLayers uses a different coordinate system
+      let swMercator, neMercator;
 
+      // If aspect ratios don't match, adjust the extent to preserve image shape
       if (Math.abs(geoAspectRatio - imageAspectRatio) > 0.01) {
-        // Aspect ratios don't match - adjust extent to match image
+        const centerLng = (sw.lng + ne.lng) / 2;
+        const centerLat = (sw.lat + ne.lat) / 2;
+
         if (geoAspectRatio > imageAspectRatio) {
-          // Geo is wider - adjust height to match image
+          // Geographic area is wider than image - adjust height
           const adjustedHeight = geoWidth / imageAspectRatio;
           const halfHeight = adjustedHeight / 2;
-          const adjustedSwLat = centerLat - halfHeight;
-          const adjustedNeLat = centerLat + halfHeight;
-
-          const adjustedSw = fromLonLat([sw.lng, adjustedSwLat]);
-          const adjustedNe = fromLonLat([ne.lng, adjustedNeLat]);
-          imageExtent = [
-            adjustedSw[0],
-            adjustedSw[1],
-            adjustedNe[0],
-            adjustedNe[1],
-          ];
+          swMercator = fromLonLat([sw.lng, centerLat - halfHeight]);
+          neMercator = fromLonLat([ne.lng, centerLat + halfHeight]);
         } else {
-          // Geo is taller - adjust width to match image
+          // Geographic area is taller than image - adjust width
           const adjustedWidth = geoHeight * imageAspectRatio;
           const halfWidth = adjustedWidth / 2;
-          const adjustedSwLng = centerLng - halfWidth;
-          const adjustedNeLng = centerLng + halfWidth;
-
-          const adjustedSw = fromLonLat([adjustedSwLng, sw.lat]);
-          const adjustedNe = fromLonLat([adjustedNeLng, ne.lat]);
-          imageExtent = [
-            adjustedSw[0],
-            adjustedSw[1],
-            adjustedNe[0],
-            adjustedNe[1],
-          ];
+          swMercator = fromLonLat([centerLng - halfWidth, sw.lat]);
+          neMercator = fromLonLat([centerLng + halfWidth, ne.lat]);
         }
       } else {
-        // Aspect ratios match - use geo bounds directly
-        const swMercator = fromLonLat([sw.lng, sw.lat]);
-        const neMercator = fromLonLat([ne.lng, ne.lat]);
-        imageExtent = [
-          swMercator[0],
-          swMercator[1],
-          neMercator[0],
-          neMercator[1],
-        ];
+        // Aspect ratios match - use coordinates directly
+        swMercator = fromLonLat([sw.lng, sw.lat]);
+        neMercator = fromLonLat([ne.lng, ne.lat]);
       }
 
-      // Create image static source
-      const imageSource = new ImageStatic({
-        url: url,
-        imageExtent: imageExtent,
-        projection: "EPSG:3857",
-      });
+      // Create extent array: [minX, minY, maxX, maxY]
+      // This defines the area on the map where the image will be placed
+      const imageExtent = [
+        Math.min(swMercator[0], neMercator[0]), // minX (left)
+        Math.min(swMercator[1], neMercator[1]), // minY (bottom)
+        Math.max(swMercator[0], neMercator[0]), // maxX (right)
+        Math.max(swMercator[1], neMercator[1]), // maxY (top)
+      ];
 
-      // Handle image load events
-      imageSource.on("imageloadend", () => {
-        console.log("Image loaded successfully");
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.updateSize();
-        }
-      });
-
-      imageSource.on("imageloaderror", (error) => {
-        console.error("Image load error:", error);
-        if (imageLayerRef.current) {
-          imageLayerRef.current.setVisible(false);
-        }
-      });
-
-      imageLayerRef.current.setSource(imageSource);
-      imageLayerRef.current.setVisible(true);
-
-      // Hide tile layers when image is shown
-      const layers = mapInstanceRef.current.getLayers().getArray();
-      layers.forEach((layer) => {
-        const name = layer.get("name");
-        if (name === "satellite" || name === "street") {
-          layer.setVisible(false);
-        }
-      });
-
-      // Fit map to image extent
-      const extentWidth = imageExtent[2] - imageExtent[0];
-      const extentHeight = imageExtent[3] - imageExtent[1];
-
-      if (
-        extentWidth > 0 &&
-        extentHeight > 0 &&
-        isFinite(extentWidth) &&
-        isFinite(extentHeight)
-      ) {
-        fitMapToExtent(mapInstanceRef.current, imageExtent);
-      }
-    };
-
-    img.onerror = (error) => {
-      console.error("Failed to load image:", error);
+      // Step 3: Remove old image layer if it exists
       if (imageLayerRef.current) {
-        imageLayerRef.current.setVisible(false);
+        mapInstanceRef.current.removeLayer(imageLayerRef.current);
+        imageLayerRef.current = null;
       }
+
+      // Step 4: Create the image source
+      // This tells OpenLayers where to get the image and where to place it
+      const imageSource = new ImageStatic({
+        url: url, // Image URL (can be base64)
+        imageExtent: imageExtent, // Where on the map to place it
+        projection: "EPSG:3857", // Map projection (Web Mercator)
+      });
+
+      // Step 5: Create the image layer with the source
+      const imageLayer = new ImageLayer({
+        source: imageSource,
+        visible: true, // Make it visible
+        opacity: 1.0, // Fully opaque (not transparent)
+        zIndex: 1000, // Put it on top of other layers
+        properties: { name: "image" }, // Give it a name for reference
+      });
+
+      // Step 6: Add the layer to the map
+      mapInstanceRef.current.addLayer(imageLayer);
+      imageLayerRef.current = imageLayer;
+
+      // Step 7: Update the map display
+      mapInstanceRef.current.renderSync();
+      mapInstanceRef.current.updateSize();
+
+      // Step 8: Zoom the map to show the image
+      // Wait a bit for everything to be ready
+      setTimeout(() => {
+        if (mapInstanceRef.current) {
+          fitMapToExtent(mapInstanceRef.current, imageExtent);
+
+          // Final update after zooming
+          setTimeout(() => {
+            if (mapInstanceRef.current) {
+              mapInstanceRef.current.updateSize();
+              mapInstanceRef.current.renderSync();
+            }
+          }, 100);
+        }
+      }, 200);
     };
 
+    // Handle errors when loading the image
+    img.onerror = () => {
+      console.error("Failed to load image");
+    };
+
+    // Step 0: Start loading the image
+    // Set crossOrigin for base64 images (prevents CORS issues)
+    if (url.startsWith("data:")) {
+      img.crossOrigin = "anonymous";
+    }
     img.src = url;
+
+    // Cleanup: Remove layer when component unmounts or imageData changes
+    return () => {
+      if (imageLayerRef.current && mapInstanceRef.current) {
+        mapInstanceRef.current.removeLayer(imageLayerRef.current);
+        imageLayerRef.current = null;
+      }
+    };
   }, [mapInstanceRef, imageData]);
 
   return imageLayerRef;
