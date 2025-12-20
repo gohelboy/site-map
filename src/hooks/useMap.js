@@ -31,9 +31,12 @@ export function useMap(mapRef) {
     vectorSourceRef.current = vectorSource;
 
     // Create vector layer with style
+    // Set high zIndex so plots render on top of image layer
     const vectorLayer = new VectorLayer({
       source: vectorSource,
       style: createPlotStyle,
+      zIndex: 2000, // Higher than image layer (1000) so plots appear on top
+      properties: { name: "plots" },
     });
     vectorLayerRef.current = vectorLayer;
 

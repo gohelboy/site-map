@@ -110,7 +110,7 @@ export function useImageLayer(mapInstanceRef, imageData) {
       const imageLayer = new ImageLayer({
         source: imageSource,
         visible: true, // Make it visible
-        opacity: 1.0, // Fully opaque (not transparent)
+        opacity: 1, // Fully opaque (not transparent)
         zIndex: 1000, // Put it on top of other layers
         properties: { name: "image" }, // Give it a name for reference
       });
@@ -142,7 +142,9 @@ export function useImageLayer(mapInstanceRef, imageData) {
 
     // Handle errors when loading the image
     img.onerror = () => {
-      console.error("Failed to load image");
+      if (process.env.NODE_ENV === "development") {
+        console.error("Failed to load image");
+      }
     };
 
     // Step 0: Start loading the image

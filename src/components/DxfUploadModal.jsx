@@ -1,11 +1,12 @@
-import { useState, memo } from "react";
+import { useState, memo, useEffect, useCallback } from "react";
 import {
   X,
   Upload,
   FileText,
-  Image as ImageIcon,
   Check,
   Loader2,
+  Copy,
+  Image as ImageIcon,
 } from "lucide-react";
 import { previewDxfFile, convertDxfToGeoJSON } from "../utils/dxfParser";
 
@@ -16,6 +17,7 @@ export const DxfUploadModal = memo(function DxfUploadModal({
   isOpen,
   onClose,
   onConvert,
+  imageData,
 }) {
   const [step, setStep] = useState(1); // 1: Upload, 2: Configure, 3: Georeference
   const [dxfContent, setDxfContent] = useState(null);
@@ -24,18 +26,26 @@ export const DxfUploadModal = memo(function DxfUploadModal({
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Image upload state
-  const [imageFile, setImageFile] = useState(null);
-  const [imageUrl, setImageUrl] = useState(null);
-  const [imageBounds, setImageBounds] = useState(null);
-
-  // Geo bounds for georeferencing
-  const [geoBounds, setGeoBounds] = useState({
+  // Default geo bounds
+  const defaultBounds = {
     sw: { lng: 70.3653, lat: 20.9089 }, // Southwest corner
     ne: { lng: 70.3658, lat: 20.9098 }, // Northeast corner
-  });
+  };
 
-  const handleDxfUpload = (e) => {
+  // Geo bounds for georeferencing - initialize with image bounds if available
+  const [geoBounds, setGeoBounds] = useState(defaultBounds);
+
+  // Auto-sync with image bounds when modal opens or step changes to 3
+  useEffect(() => {
+    if (isOpen && imageData?.geoBounds) {
+      if (step === 3) {
+        // Auto-fill with image bounds when entering step 3
+        setGeoBounds(imageData.geoBounds);
+      }
+    }
+  }, [isOpen, imageData, step]);
+
+  const handleDxfUpload = useCallback((e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -55,44 +65,27 @@ export const DxfUploadModal = memo(function DxfUploadModal({
         setStep(2);
       } catch (err) {
         setError("Failed to parse DXF file. Please check the file format.");
-        console.error(err);
+        if (process.env.NODE_ENV === "development") {
+          console.error(err);
+        }
       } finally {
         setLoading(false);
       }
     };
     reader.readAsText(file);
-  };
+  }, []);
 
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      setError("Please upload an image file (PNG, JPG, etc.)");
-      return;
-    }
-
+  const handleClose = useCallback(() => {
+    setStep(1);
+    setDxfContent(null);
+    setDxfPreview(null);
+    setSelectedLayer(null);
     setError(null);
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const url = event.target?.result;
-      setImageUrl(url);
-      setImageFile(file);
+    setGeoBounds(imageData?.geoBounds || defaultBounds);
+    onClose();
+  }, [imageData, onClose]);
 
-      // Load image to get dimensions
-      const img = new Image();
-      img.onload = () => {
-        setImageBounds({
-          width: img.width,
-          height: img.height,
-        });
-      };
-      img.src = url;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleConvert = () => {
+  const handleConvert = useCallback(() => {
     if (!dxfContent) return;
 
     setError(null);
@@ -109,35 +102,21 @@ export const DxfUploadModal = memo(function DxfUploadModal({
         return;
       }
 
-      // Include image data if uploaded
-      const convertData = {
+      // Return GeoJSON data and geoBounds for coordinate adjustment
+      onConvert({
         geojson: result.geojson,
-        imageUrl: imageUrl,
-        imageBounds: imageBounds,
         geoBounds: geoBounds,
-      };
-
-      onConvert(convertData);
+      });
       handleClose();
     } catch (err) {
       setError("Failed to convert DXF: " + err.message);
-      console.error(err);
+      if (process.env.NODE_ENV === "development") {
+        console.error(err);
+      }
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleClose = () => {
-    setStep(1);
-    setDxfContent(null);
-    setDxfPreview(null);
-    setSelectedLayer(null);
-    setImageFile(null);
-    setImageUrl(null);
-    setImageBounds(null);
-    setError(null);
-    onClose();
-  };
+  }, [dxfContent, selectedLayer, geoBounds, onConvert, handleClose]);
 
   if (!isOpen) return null;
 
@@ -200,20 +179,17 @@ export const DxfUploadModal = memo(function DxfUploadModal({
               <div className="text-center">
                 <Upload className="w-16 h-16 mx-auto text-gray-300 mb-4" />
                 <h3 className="font-semibold text-gray-800 mb-2">
-                  Upload Site Plan Files
+                  Upload AutoCAD DXF File
                 </h3>
                 <p className="text-sm text-gray-600 mb-4">
-                  Upload your DXF file and optionally a site plan image
+                  Upload your DXF file to import site plan plots
                 </p>
               </div>
 
               {/* DXF Upload */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  AutoCAD DXF File (Required)
-                </label>
-                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-emerald-500 hover:bg-emerald-50 transition-colors group">
-                  <FileText className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 transition-colors mb-2" />
+                <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-emerald-500 hover:bg-emerald-50 transition-colors group">
+                  <FileText className="w-12 h-12 text-gray-400 group-hover:text-emerald-600 transition-colors mb-3" />
                   <span className="text-sm text-gray-500 group-hover:text-emerald-700 transition-colors">
                     {dxfContent
                       ? "DXF file selected ✓"
@@ -228,40 +204,11 @@ export const DxfUploadModal = memo(function DxfUploadModal({
                 </label>
               </div>
 
-              {/* Image Upload */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Site Plan Image (Optional)
-                </label>
-                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors group">
-                  <ImageIcon className="w-8 h-8 text-gray-400 group-hover:text-blue-600 transition-colors mb-2" />
-                  <span className="text-sm text-gray-500 group-hover:text-blue-700 transition-colors">
-                    {imageUrl
-                      ? "Image selected ✓"
-                      : "Click to select image (PNG, JPG)"}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                </label>
-                {imageUrl && (
-                  <div className="mt-2 rounded-lg overflow-hidden border border-gray-200">
-                    <img
-                      src={imageUrl}
-                      alt="Site plan preview"
-                      className="w-full h-32 object-contain bg-gray-50"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
-                <p className="text-xs text-blue-700">
-                  <strong>Tip:</strong> The image will be displayed as
-                  background, and plots from DXF will overlay on top.
+              <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-3">
+                <p className="text-xs text-emerald-700">
+                  <strong>Tip:</strong> Upload your site plan image separately
+                  using the "Upload Site Plan Image" button to display it as
+                  background.
                 </p>
               </div>
             </div>
@@ -340,6 +287,32 @@ export const DxfUploadModal = memo(function DxfUploadModal({
                 Enter the real-world coordinates of two corners of your site.
                 Get these from Google Maps.
               </p>
+
+              {/* Use Image Bounds Button - Show if image is loaded */}
+              {imageData?.geoBounds && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <ImageIcon className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-blue-900 mb-1">
+                        Align with Image
+                      </p>
+                      <p className="text-xs text-blue-700 mb-3">
+                        Use the same coordinates as your uploaded image to
+                        ensure DXF plots align exactly with your manually traced
+                        plots.
+                      </p>
+                      <button
+                        onClick={() => setGeoBounds(imageData.geoBounds)}
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+                      >
+                        <Copy className="w-4 h-4" />
+                        Use Image Coordinates
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* How to get coordinates */}
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">

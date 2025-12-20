@@ -70,7 +70,9 @@ export const ImageUploadModal = memo(function ImageUploadModal({
       handleClose();
     } catch (err) {
       setError("Failed to upload image: " + err.message);
-      console.error(err);
+      if (process.env.NODE_ENV === "development") {
+        console.error(err);
+      }
     } finally {
       setLoading(false);
     }

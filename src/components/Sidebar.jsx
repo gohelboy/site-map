@@ -14,8 +14,13 @@ export const Sidebar = memo(function Sidebar({
   isOpen,
   onToggle,
   onOpenDxfModal,
+  onOpenImageModal,
   onCenterMap,
   geojsonData,
+  imageData,
+  dxfBounds,
+  onImageBoundsUpdate,
+  onDxfBoundsUpdate,
 }) {
   const [activeTab, setActiveTab] = useState("site");
 
@@ -91,7 +96,12 @@ export const Sidebar = memo(function Sidebar({
             siteConfig={siteConfig}
             onSiteConfigChange={onSiteConfigChange}
             onOpenDxfModal={onOpenDxfModal}
+            onOpenImageModal={onOpenImageModal}
             geojsonData={geojsonData}
+            imageData={imageData}
+            dxfBounds={dxfBounds}
+            onImageBoundsUpdate={onImageBoundsUpdate}
+            onDxfBoundsUpdate={onDxfBoundsUpdate}
           />
         ) : (
           <PlotList plots={plots} onPlotUpdate={onPlotUpdate} />
