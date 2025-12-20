@@ -9,6 +9,11 @@ import {
   Compass,
   BarChart3,
   Move,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  Navigation,
 } from "lucide-react";
 
 /**
@@ -112,9 +117,9 @@ export const SiteConfigForm = memo(function SiteConfigForm({
       </div>
 
       {/* Site Name */}
-      <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-        <label className="text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-2">
-          <MapPin className="w-4 h-4 text-gray-400" />
+      <div className="bg-gray-50 p-3 sm:p-4 rounded-xl border border-gray-100">
+        <label className="text-xs font-semibold text-gray-500 uppercase mb-2 sm:mb-3 flex items-center gap-2">
+          <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400" />
           Site Name
         </label>
         <input
@@ -123,7 +128,7 @@ export const SiteConfigForm = memo(function SiteConfigForm({
           onChange={(e) =>
             onSiteConfigChange({ ...siteConfig, name: e.target.value })
           }
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
+          className="w-full px-3 py-2.5 sm:py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors touch-manipulation"
           placeholder="Enter site name"
         />
       </div>
@@ -143,6 +148,7 @@ export const SiteConfigForm = memo(function SiteConfigForm({
             label="Southwest Corner (Bottom-Left)"
             lat={imageData.geoBounds?.sw?.lat}
             lng={imageData.geoBounds?.sw?.lng}
+            corner="sw"
             onLatChange={(lat) =>
               onImageBoundsUpdate({
                 ...imageData.geoBounds,
@@ -161,6 +167,7 @@ export const SiteConfigForm = memo(function SiteConfigForm({
             label="Northeast Corner (Top-Right)"
             lat={imageData.geoBounds?.ne?.lat}
             lng={imageData.geoBounds?.ne?.lng}
+            corner="ne"
             onLatChange={(lat) =>
               onImageBoundsUpdate({
                 ...imageData.geoBounds,
@@ -192,6 +199,7 @@ export const SiteConfigForm = memo(function SiteConfigForm({
             label="Southwest Corner (Bottom-Left)"
             lat={dxfBounds?.sw?.lat}
             lng={dxfBounds?.sw?.lng}
+            corner="sw"
             onLatChange={(lat) =>
               onDxfBoundsUpdate({
                 ...dxfBounds,
@@ -210,6 +218,7 @@ export const SiteConfigForm = memo(function SiteConfigForm({
             label="Northeast Corner (Top-Right)"
             lat={dxfBounds?.ne?.lat}
             lng={dxfBounds?.ne?.lng}
+            corner="ne"
             onLatChange={(lat) =>
               onDxfBoundsUpdate({
                 ...dxfBounds,
@@ -302,7 +311,7 @@ export const SiteConfigForm = memo(function SiteConfigForm({
   );
 });
 
-// Helper component for coordinate inputs
+// Helper component for coordinate inputs with directional indicators
 function CoordinateInput({
   label,
   lat,
@@ -310,37 +319,148 @@ function CoordinateInput({
   onLatChange,
   onLngChange,
   className = "",
+  corner = "sw", // "sw" or "ne" to determine which corner
 }) {
+  // Determine direction indicators based on corner
+  const isSouthwest = corner === "sw";
+  const isNortheast = corner === "ne";
+
   return (
-    <div className={`bg-white rounded-lg p-3 ${className}`}>
-      <label className="block text-xs font-medium text-gray-700 mb-2">
-        {label}
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className="block text-[10px] text-gray-400 mb-1">
-            Latitude
-          </label>
-          <input
-            type="number"
-            step="0.000001"
-            value={lat || ""}
-            onChange={(e) => onLatChange(parseFloat(e.target.value) || 0)}
-            className="w-full px-2 py-1.5 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
-          />
+    <div
+      className={`bg-white rounded-xl p-4 border border-gray-200 shadow-sm ${className}`}
+    >
+      <div className="flex items-center gap-2 mb-3">
+        <div className="p-1.5 bg-gradient-to-br from-blue-100 to-blue-50 rounded-lg">
+          <Navigation className="w-3.5 h-3.5 text-blue-600" />
         </div>
-        <div>
-          <label className="block text-[10px] text-gray-400 mb-1">
-            Longitude
-          </label>
-          <input
-            type="number"
-            step="0.000001"
-            value={lng || ""}
-            onChange={(e) => onLngChange(parseFloat(e.target.value) || 0)}
-            className="w-full px-2 py-1.5 border border-gray-300 rounded text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-mono"
-          />
+        <label className="block text-xs font-semibold text-gray-700">
+          {label}
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {/* Latitude Input with North/South Indicator */}
+        <div className="relative">
+          <div className="flex items-center gap-1 sm:gap-1.5 mb-1 sm:mb-1.5">
+            {isNortheast ? (
+              <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
+            ) : (
+              <ArrowDown className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-red-600 shrink-0" />
+            )}
+            <label className="block text-[9px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-wide truncate">
+              <span className="hidden xs:inline">
+                Latitude {isNortheast ? "(North ↑)" : "(South ↓)"}
+              </span>
+              <span className="xs:hidden">
+                Lat {isNortheast ? "(N↑)" : "(S↓)"}
+              </span>
+            </label>
+          </div>
+          <div className="relative">
+            <input
+              type="number"
+              step="0.000001"
+              value={lat || ""}
+              onChange={(e) => onLatChange(parseFloat(e.target.value) || 0)}
+              className="w-full pl-7 sm:pl-8 pr-2 py-2 border border-gray-300 rounded-lg text-[11px] sm:text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-mono bg-gray-50/50 transition-colors touch-manipulation"
+            />
+            <div className="absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {isNortheast ? (
+                <ArrowUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600" />
+              ) : (
+                <ArrowDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-600" />
+              )}
+            </div>
+          </div>
+          <p className="text-[8px] sm:text-[9px] text-gray-400 mt-1 line-clamp-1">
+            {isNortheast ? "Increase = Move North" : "Decrease = Move South"}
+          </p>
         </div>
+
+        {/* Longitude Input with East/West Indicator */}
+        <div className="relative">
+          <div className="flex items-center gap-1 sm:gap-1.5 mb-1 sm:mb-1.5">
+            {isNortheast ? (
+              <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
+            ) : (
+              <ArrowLeft className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-600 shrink-0" />
+            )}
+            <label className="block text-[9px] sm:text-[10px] font-semibold text-gray-600 uppercase tracking-wide truncate">
+              <span className="hidden xs:inline">
+                Longitude {isNortheast ? "(East →)" : "(West ←)"}
+              </span>
+              <span className="xs:hidden">
+                Lng {isNortheast ? "(E→)" : "(W←)"}
+              </span>
+            </label>
+          </div>
+          <div className="relative">
+            <input
+              type="number"
+              step="0.000001"
+              value={lng || ""}
+              onChange={(e) => onLngChange(parseFloat(e.target.value) || 0)}
+              className="w-full pl-7 sm:pl-8 pr-2 py-2 border border-gray-300 rounded-lg text-[11px] sm:text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-mono bg-gray-50/50 transition-colors touch-manipulation"
+            />
+            <div className="absolute left-2 sm:left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {isNortheast ? (
+                <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600" />
+              ) : (
+                <ArrowLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-600" />
+              )}
+            </div>
+          </div>
+          <p className="text-[8px] sm:text-[9px] text-gray-400 mt-1 line-clamp-1">
+            {isNortheast ? "Increase = Move East" : "Decrease = Move West"}
+          </p>
+        </div>
+      </div>
+
+      {/* Visual Compass Indicator */}
+      <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100">
+        <div className="flex items-center justify-center gap-2 sm:gap-4">
+          <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+            <ArrowUp className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gray-400" />
+            <span className="text-[7px] sm:text-[8px] text-gray-400 font-medium">
+              N
+            </span>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+              <ArrowLeft className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gray-400" />
+              <span className="text-[7px] sm:text-[8px] text-gray-400 font-medium">
+                W
+              </span>
+            </div>
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg border-2 border-gray-200 bg-gradient-to-br from-gray-50 to-white flex items-center justify-center relative">
+              <div
+                className={`absolute ${
+                  isSouthwest ? "bottom-0.5 left-0.5" : "top-0.5 right-0.5"
+                } w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${
+                  isSouthwest ? "bg-blue-500" : "bg-emerald-500"
+                } shadow-sm`}
+              />
+              <Navigation className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400" />
+            </div>
+            <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+              <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gray-400" />
+              <span className="text-[7px] sm:text-[8px] text-gray-400 font-medium">
+                E
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+            <ArrowDown className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-gray-400" />
+            <span className="text-[7px] sm:text-[8px] text-gray-400 font-medium">
+              S
+            </span>
+          </div>
+        </div>
+        <p className="text-center text-[8px] sm:text-[9px] text-gray-500 mt-1.5 sm:mt-2 px-1">
+          {isSouthwest
+            ? "Adjusting Bottom-Left Corner"
+            : "Adjusting Top-Right Corner"}
+        </p>
       </div>
     </div>
   );
@@ -348,9 +468,9 @@ function CoordinateInput({
 
 function StatCard({ label, value, color }) {
   return (
-    <div className="text-center p-2 bg-white rounded-lg border border-gray-100">
-      <div className={`text-xl font-bold ${color}`}>{value}</div>
-      <div className="text-[10px] text-gray-500 uppercase font-medium">
+    <div className="text-center p-1.5 sm:p-2 bg-white rounded-lg border border-gray-100">
+      <div className={`text-lg sm:text-xl font-bold ${color}`}>{value}</div>
+      <div className="text-[9px] sm:text-[10px] text-gray-500 uppercase font-medium">
         {label}
       </div>
     </div>

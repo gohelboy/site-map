@@ -22,28 +22,23 @@ export const DxfUploadModal = memo(function DxfUploadModal({
   const [step, setStep] = useState(1); // 1: Upload, 2: Configure, 3: Georeference
   const [dxfContent, setDxfContent] = useState(null);
   const [dxfPreview, setDxfPreview] = useState(null);
-  const [selectedLayer, setSelectedLayer] = useState(null);
+  const [borderLayer, setBorderLayer] = useState(null); // Layer for border/georeferencing
+  const [plotsLayer, setPlotsLayer] = useState(null); // Layer for plots
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Default geo bounds
   const defaultBounds = {
-    sw: { lng: 70.3653, lat: 20.9089 }, // Southwest corner
-    ne: { lng: 70.3658, lat: 20.9098 }, // Northeast corner
+    sw: { lng: 70.36516881045745, lat: 20.90890052161814 },
+    ne: { lng: 70.36592790658264, lat: 20.90980725575567 },
   };
-
-  // Geo bounds for georeferencing - initialize with image bounds if available
   const [geoBounds, setGeoBounds] = useState(defaultBounds);
 
-  // Auto-sync with image bounds when modal opens or step changes to 3
+  // Auto-sync with image bounds
   useEffect(() => {
-    if (isOpen && imageData?.geoBounds) {
-      if (step === 3) {
-        // Auto-fill with image bounds when entering step 3
-        setGeoBounds(imageData.geoBounds);
-      }
+    if (step === 3 && imageData?.geoBounds) {
+      setGeoBounds(imageData.geoBounds);
     }
-  }, [isOpen, imageData, step]);
+  }, [step, imageData]);
 
   const handleDxfUpload = useCallback((e) => {
     const file = e.target.files?.[0];
@@ -61,7 +56,8 @@ export const DxfUploadModal = memo(function DxfUploadModal({
         // Preview the DXF file
         const preview = previewDxfFile(content);
         setDxfPreview(preview);
-        setSelectedLayer(null);
+        setBorderLayer(null);
+        setPlotsLayer(null);
         setStep(2);
       } catch (err) {
         setError("Failed to parse DXF file. Please check the file format.");
@@ -79,7 +75,8 @@ export const DxfUploadModal = memo(function DxfUploadModal({
     setStep(1);
     setDxfContent(null);
     setDxfPreview(null);
-    setSelectedLayer(null);
+    setBorderLayer(null);
+    setPlotsLayer(null);
     setError(null);
     setGeoBounds(imageData?.geoBounds || defaultBounds);
     onClose();
@@ -88,23 +85,34 @@ export const DxfUploadModal = memo(function DxfUploadModal({
   const handleConvert = useCallback(() => {
     if (!dxfContent) return;
 
+    if (!plotsLayer) {
+      setError("Please select a plots layer");
+      return;
+    }
+
     setError(null);
     setLoading(true);
 
     try {
-      const result = convertDxfToGeoJSON(dxfContent, selectedLayer, geoBounds);
+      const result = convertDxfToGeoJSON(
+        dxfContent,
+        plotsLayer,
+        geoBounds,
+        borderLayer
+      );
 
       if (result.geojson.features.length === 0) {
         setError(
-          "No closed polylines found. Make sure your DXF has closed shapes for plots."
+          "No closed polylines found in the selected plots layer. Make sure your DXF has closed shapes for plots."
         );
         setLoading(false);
         return;
       }
 
-      // Return GeoJSON data and geoBounds for coordinate adjustment
+      // Return GeoJSON data, borderGeoJSON, and geoBounds for coordinate adjustment
       onConvert({
         geojson: result.geojson,
+        borderGeoJSON: result.borderGeoJSON || null,
         geoBounds: geoBounds,
       });
       handleClose();
@@ -116,7 +124,7 @@ export const DxfUploadModal = memo(function DxfUploadModal({
     } finally {
       setLoading(false);
     }
-  }, [dxfContent, selectedLayer, geoBounds, onConvert, handleClose]);
+  }, [dxfContent, plotsLayer, borderLayer, geoBounds, onConvert, handleClose]);
 
   if (!isOpen) return null;
 
@@ -129,46 +137,67 @@ export const DxfUploadModal = memo(function DxfUploadModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-hidden animate-fade-in">
-        {/* Header */}
-        <div className="bg-linear-to-r from-emerald-500 to-green-600 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-white font-bold text-lg">Import DXF File</h2>
-              <p className="text-white/80 text-sm">
+      <div className="relative bg-white/98 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-2xl mx-3 sm:mx-4 max-h-[95vh] sm:max-h-[90vh] overflow-hidden animate-scale-in border border-gray-100/50">
+        {/* Premium Header */}
+        <div className="bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-600 px-4 sm:px-8 py-4 sm:py-6 relative overflow-hidden">
+          {/* Animated background pattern */}
+          <div className="absolute inset-0 opacity-10">
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundImage: `radial-gradient(circle at 2px 2px, white 1px, transparent 0)`,
+                backgroundSize: "24px 24px",
+              }}
+            />
+          </div>
+
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-white font-bold text-lg sm:text-2xl mb-1 truncate">
+                Import DXF File
+              </h2>
+              <p className="text-white/90 text-xs sm:text-sm font-medium">
                 Step {step} of 3:{" "}
-                {step === 1
-                  ? "Upload"
-                  : step === 2
-                  ? "Configure"
-                  : "Georeference"}
+                <span className="font-semibold">
+                  {step === 1
+                    ? "Upload"
+                    : step === 2
+                    ? "Configure"
+                    : "Georeference"}
+                </span>
               </p>
             </div>
             <button
               onClick={handleClose}
-              className="p-2 rounded-full hover:bg-white/20 transition-colors"
+              className="p-2 sm:p-2.5 rounded-xl hover:bg-white/20 transition-all hover:scale-110 active:scale-95 group shrink-0 touch-manipulation"
             >
-              <X className="w-5 h-5 text-white" />
+              <X className="w-5 h-5 text-white group-hover:rotate-90 transition-transform" />
             </button>
           </div>
 
-          {/* Progress bar */}
-          <div className="flex gap-2 mt-3">
+          {/* Premium Progress bar */}
+          <div className="flex gap-2 mt-5">
             {[1, 2, 3].map((s) => (
-              <div
-                key={s}
-                className={`h-1 flex-1 rounded-full transition-colors ${
-                  s <= step ? "bg-white" : "bg-white/30"
-                }`}
-              />
+              <div key={s} className="flex-1 relative">
+                <div
+                  className={`h-1.5 rounded-full transition-all duration-500 ${
+                    s <= step
+                      ? "bg-white shadow-lg shadow-white/50"
+                      : "bg-white/30"
+                  }`}
+                />
+                {s <= step && (
+                  <div className="absolute inset-0 bg-white rounded-full animate-pulse opacity-50" />
+                )}
+              </div>
             ))}
           </div>
         </div>
 
-        {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[60vh]">
+        {/* Premium Content */}
+        <div className="p-4 sm:p-6 lg:p-8 overflow-y-auto max-h-[60vh] bg-gradient-to-b from-white to-gray-50/30">
           {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            <div className="mb-5 p-4 bg-red-50/80 backdrop-blur-sm border border-red-200/50 rounded-xl text-red-700 text-sm font-medium shadow-sm animate-fade-in">
               {error}
             </div>
           )}
@@ -246,17 +275,18 @@ export const DxfUploadModal = memo(function DxfUploadModal({
                 </div>
               )}
 
-              {/* Layer Selection */}
+              {/* Border Layer Selection */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Select Layer (optional)
+                  Border Layer (for alignment){" "}
+                  <span className="text-red-500">*</span>
                 </label>
                 <select
-                  value={selectedLayer || ""}
-                  onChange={(e) => setSelectedLayer(e.target.value || null)}
+                  value={borderLayer || ""}
+                  onChange={(e) => setBorderLayer(e.target.value || null)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                 >
-                  <option value="">All layers (closed polylines only)</option>
+                  <option value="">Select border layer...</option>
                   {dxfPreview.layers.map((layer) => (
                     <option key={layer} value={layer}>
                       {layer} ({dxfPreview.entityCounts[layer] || 0} entities)
@@ -264,16 +294,46 @@ export const DxfUploadModal = memo(function DxfUploadModal({
                   ))}
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  Select a specific layer or import all closed shapes
+                  Select the layer containing the site border/outline. This will
+                  be used to align with your image.
+                </p>
+              </div>
+
+              {/* Plots Layer Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Plots Layer <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={plotsLayer || ""}
+                  onChange={(e) => setPlotsLayer(e.target.value || null)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                >
+                  <option value="">Select plots layer...</option>
+                  {dxfPreview.layers.map((layer) => (
+                    <option key={layer} value={layer}>
+                      {layer} ({dxfPreview.entityCounts[layer] || 0} entities)
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select the layer containing individual plot polygons. This
+                  layer will be converted to interactive plots.
                 </p>
               </div>
 
               <button
                 onClick={() => setStep(3)}
-                className="w-full py-2.5 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors"
+                disabled={!borderLayer || !plotsLayer}
+                className="w-full py-2.5 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next: Set Coordinates
               </button>
+              {(!borderLayer || !plotsLayer) && (
+                <p className="text-xs text-red-600 text-center">
+                  Please select both border and plots layers to continue
+                </p>
+              )}
             </div>
           )}
 
@@ -283,13 +343,38 @@ export const DxfUploadModal = memo(function DxfUploadModal({
               <h3 className="font-semibold text-gray-800">
                 Set Geographic Coordinates
               </h3>
-              <p className="text-sm text-gray-600">
-                Enter the real-world coordinates of two corners of your site.
-                Get these from Google Maps.
-              </p>
+              {borderLayer && imageData?.geoBounds ? (
+                <p className="text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg p-3">
+                  <strong>Auto-alignment active:</strong> Coordinates are
+                  automatically set from your image. You can manually adjust
+                  them below if needed.
+                </p>
+              ) : (
+                <p className="text-sm text-gray-600">
+                  Enter the real-world coordinates of two corners of your site.
+                  Get these from Google Maps.
+                </p>
+              )}
 
-              {/* Use Image Bounds Button - Show if image is loaded */}
-              {imageData?.geoBounds && (
+              {/* Auto-alignment info */}
+              {borderLayer && imageData?.geoBounds ? (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <Check className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-green-900 mb-1">
+                        Auto-Alignment Enabled
+                      </p>
+                      <p className="text-xs text-green-700">
+                        The border layer "{borderLayer}" will be automatically
+                        aligned with your image coordinates. The plots from "
+                        {plotsLayer || "selected layer"}" will be positioned
+                        accordingly.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : imageData?.geoBounds ? (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                   <div className="flex items-start gap-3">
                     <ImageIcon className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
@@ -312,7 +397,7 @@ export const DxfUploadModal = memo(function DxfUploadModal({
                     </div>
                   </div>
                 </div>
-              )}
+              ) : null}
 
               {/* How to get coordinates */}
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">

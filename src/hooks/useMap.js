@@ -9,7 +9,7 @@ import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "../constants/mapConstants";
 import { MAP_LAYERS, MAP_VIEW, MAP_CONTROLS } from "../config/mapConfig";
-import { createPlotStyle } from "../utils/plotStyle";
+import { createPlotStyle, createBorderStyle } from "../utils/plotStyle";
 
 /**
  * Custom hook for managing OpenLayers map instance
@@ -19,6 +19,8 @@ export function useMap(mapRef) {
   const mapInstanceRef = useRef(null);
   const vectorSourceRef = useRef(null);
   const vectorLayerRef = useRef(null);
+  const borderSourceRef = useRef(null);
+  const borderLayerRef = useRef(null);
   const satelliteLayerRef = useRef(null);
   const streetLayerRef = useRef(null);
 
@@ -39,6 +41,18 @@ export function useMap(mapRef) {
       properties: { name: "plots" },
     });
     vectorLayerRef.current = vectorLayer;
+
+    // Create border source and layer for highlighting border
+    const borderSource = new VectorSource();
+    borderSourceRef.current = borderSource;
+
+    const borderLayer = new VectorLayer({
+      source: borderSource,
+      style: createBorderStyle,
+      zIndex: 1500, // Between image (1000) and plots (2000)
+      properties: { name: "border" },
+    });
+    borderLayerRef.current = borderLayer;
 
     // Create satellite tile layer
     const satelliteLayer = new TileLayer({
@@ -65,7 +79,7 @@ export function useMap(mapRef) {
     // Create map
     const map = new Map({
       target: mapRef.current,
-      layers: [satelliteLayer, streetLayer, vectorLayer],
+      layers: [satelliteLayer, streetLayer, borderLayer, vectorLayer],
       view: new View({
         center: fromLonLat(DEFAULT_CENTER),
         zoom: DEFAULT_ZOOM,
@@ -88,6 +102,8 @@ export function useMap(mapRef) {
     mapInstanceRef,
     vectorSourceRef,
     vectorLayerRef,
+    borderSourceRef,
+    borderLayerRef,
     satelliteLayerRef,
     streetLayerRef,
   };

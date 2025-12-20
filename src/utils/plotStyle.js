@@ -21,3 +21,20 @@ export function createPlotStyle(feature, selected = false) {
     }),
   });
 }
+
+/**
+ * Creates a highlighted style for border layer
+ * @returns {Style} OpenLayers style for border
+ */
+export function createBorderStyle() {
+  return new Style({
+    stroke: new Stroke({
+      color: "#FFD700", // Gold color for highlight
+      width: 4, // Thick border
+      lineDash: [10, 5], // Dashed line for visibility
+    }),
+    fill: new Fill({
+      color: "rgba(255, 215, 0, 0.1)", // Light gold fill with transparency
+    }),
+  });
+}

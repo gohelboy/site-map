@@ -16,11 +16,11 @@ export const ImageUploadModal = memo(function ImageUploadModal({
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Geo bounds for positioning
-  const [geoBounds, setGeoBounds] = useState({
-    sw: { lng: 70.3653, lat: 20.9089 }, // Southwest corner
-    ne: { lng: 70.3658, lat: 20.9098 }, // Northeast corner
-  });
+  const defaultBounds = {
+    sw: { lng: 70.36516881045745, lat: 20.90890052161814 },
+    ne: { lng: 70.36592790658264, lat: 20.90980725575567 },
+  };
+  const [geoBounds, setGeoBounds] = useState(defaultBounds);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -98,9 +98,9 @@ export const ImageUploadModal = memo(function ImageUploadModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-hidden animate-fade-in">
+      <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-lg mx-3 sm:mx-4 max-h-[95vh] sm:max-h-[90vh] overflow-hidden animate-fade-in">
         {/* Header */}
-        <div className="bg-linear-to-r from-emerald-500 to-green-600 px-6 py-4">
+        <div className="bg-linear-to-r from-emerald-500 to-green-600 px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-white font-bold text-lg">
@@ -328,14 +328,14 @@ export const ImageUploadModal = memo(function ImageUploadModal({
               <div className="flex gap-3">
                 <button
                   onClick={() => setStep(1)}
-                  className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors"
+                  className="flex-1 py-3 sm:py-2.5 border border-gray-300 text-gray-700 rounded-lg text-sm sm:text-base font-medium hover:bg-gray-50 transition-colors touch-manipulation"
                 >
                   Back
                 </button>
                 <button
                   onClick={handleSubmit}
                   disabled={loading}
-                  className="flex-1 py-2.5 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 py-3 sm:py-2.5 bg-emerald-600 text-white rounded-lg text-sm sm:text-base font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 touch-manipulation"
                 >
                   {loading ? (
                     <>

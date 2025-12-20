@@ -12,7 +12,9 @@ export function parseDxfFile(dxfContent) {
     const dxf = parser.parseSync(dxfContent);
     return dxf;
   } catch (error) {
-    console.error("Failed to parse DXF:", error);
+    if (process.env.NODE_ENV === "development") {
+      console.error("Failed to parse DXF:", error);
+    }
     throw new Error("Invalid DXF file format");
   }
 }
@@ -75,11 +77,12 @@ export function extractPolylinesFromLayer(dxf, layerName = null) {
 }
 
 /**
- * Get bounding box of all entities in DXF
+ * Get bounding box of entities from a specific layer
  * @param {object} dxf - Parsed DXF object
+ * @param {string} layerName - Layer name to get bounds from (null for all layers)
  * @returns {object} { minX, maxX, minY, maxY }
  */
-export function getDxfBounds(dxf) {
+export function getDxfBoundsFromLayer(dxf, layerName = null) {
   let minX = Infinity,
     maxX = -Infinity;
   let minY = Infinity,
@@ -88,6 +91,9 @@ export function getDxfBounds(dxf) {
   if (!dxf?.entities) return null;
 
   for (const entity of dxf.entities) {
+    // Filter by layer if specified
+    if (layerName && entity.layer !== layerName) continue;
+
     if (entity.vertices) {
       for (const v of entity.vertices) {
         minX = Math.min(minX, v.x);
@@ -115,6 +121,15 @@ export function getDxfBounds(dxf) {
 
   if (minX === Infinity) return null;
   return { minX, maxX, minY, maxY };
+}
+
+/**
+ * Get bounding box of all entities in DXF
+ * @param {object} dxf - Parsed DXF object
+ * @returns {object} { minX, maxX, minY, maxY }
+ */
+export function getDxfBounds(dxf) {
+  return getDxfBoundsFromLayer(dxf, null);
 }
 
 /**
@@ -191,25 +206,34 @@ export function polylinesToGeoJSON(polylines, dxfBounds, geoBounds) {
 /**
  * Full pipeline: Parse DXF and convert to GeoJSON
  * @param {string} dxfContent - Raw DXF file content
- * @param {string} layerName - Layer to extract (null for all closed polylines)
+ * @param {string} plotsLayerName - Layer to extract plots from (null for all closed polylines)
  * @param {object} geoBounds - { sw: {lng, lat}, ne: {lng, lat} }
+ * @param {string} borderLayerName - Optional layer to use for bounds calculation
  * @returns {object} { geojson, layers, bounds, polylineCount }
  */
-export function convertDxfToGeoJSON(dxfContent, layerName, geoBounds) {
+export function convertDxfToGeoJSON(
+  dxfContent,
+  plotsLayerName,
+  geoBounds,
+  borderLayerName = null
+) {
   // Parse DXF
   const dxf = parseDxfFile(dxfContent);
 
   // Get available layers
   const layers = getDxfLayers(dxf);
 
-  // Get DXF bounds
-  const dxfBounds = getDxfBounds(dxf);
+  // Get DXF bounds - use border layer if specified, otherwise use all entities
+  const dxfBounds = borderLayerName
+    ? getDxfBoundsFromLayer(dxf, borderLayerName)
+    : getDxfBounds(dxf);
+
   if (!dxfBounds) {
     throw new Error("Could not determine DXF bounds");
   }
 
-  // Extract polylines
-  const polylines = extractPolylinesFromLayer(dxf, layerName);
+  // Extract polylines from plots layer
+  const polylines = extractPolylinesFromLayer(dxf, plotsLayerName);
 
   // Filter to only closed polylines for plots
   const closedPolylines = polylines.filter(
@@ -219,8 +243,26 @@ export function convertDxfToGeoJSON(dxfContent, layerName, geoBounds) {
   // Convert to GeoJSON
   const geojson = polylinesToGeoJSON(closedPolylines, dxfBounds, geoBounds);
 
+  // Extract border layer if specified
+  let borderGeoJSON = null;
+  if (borderLayerName && borderLayerName !== plotsLayerName) {
+    const borderPolylines = extractPolylinesFromLayer(dxf, borderLayerName);
+    // Include all polylines from border layer (closed and open)
+    const allBorderPolylines = borderPolylines.filter(
+      (p) => p.vertices.length >= 2
+    );
+    if (allBorderPolylines.length > 0) {
+      borderGeoJSON = polylinesToGeoJSON(
+        allBorderPolylines,
+        dxfBounds,
+        geoBounds
+      );
+    }
+  }
+
   return {
     geojson,
+    borderGeoJSON, // Border layer GeoJSON for highlighting
     layers,
     dxfBounds,
     polylineCount: closedPolylines.length,

@@ -16,30 +16,56 @@ export function usePlotSelection(vectorLayerRef, mapInstanceRef) {
     (event) => {
       if (!mapInstanceRef.current || !vectorLayerRef.current) return;
 
-      const feature = mapInstanceRef.current.forEachFeatureAtPixel(
+      // Only check features from the plots layer (not border layer)
+      const plotsSource = vectorLayerRef.current.getSource();
+      if (!plotsSource) return;
+
+      // Find feature only from plots layer
+      let clickedFeature = null;
+      mapInstanceRef.current.forEachFeatureAtPixel(
         event.pixel,
-        (f) => f
+        (feature) => {
+          // Only select if feature belongs to plots layer and has an id (plots have ids)
+          if (
+            plotsSource.hasFeature(feature) &&
+            feature.getId() !== undefined
+          ) {
+            clickedFeature = feature;
+            return true; // Stop iteration
+          }
+          return false; // Continue checking
+        },
+        {
+          layerFilter: (layer) => {
+            // Only check the plots layer
+            return layer === vectorLayerRef.current;
+          },
+        }
       );
 
-      if (feature) {
-        const props = feature.getProperties();
-        setSelectedPlot({
-          id: props.id,
-          title: props.title,
-          status: props.status,
-          price: props.price,
-          size: props.size,
-          description: props.description,
-        });
+      if (clickedFeature) {
+        const props = clickedFeature.getProperties();
+        // Double check: only show popup if it has plot properties (id and title)
+        // Border layer features won't have these properties
+        if (props.id && props.title) {
+          setSelectedPlot({
+            id: props.id,
+            title: props.title,
+            status: props.status,
+            price: props.price,
+            size: props.size,
+            description: props.description,
+          });
 
-        // Get popup position
-        const coordinates = toLonLat(event.coordinate);
-        setPopupPosition(coordinates);
+          // Get popup position
+          const coordinates = toLonLat(event.coordinate);
+          setPopupPosition(coordinates);
 
-        // Update style for selected feature
-        vectorLayerRef.current.setStyle((f) =>
-          createPlotStyle(f, f === feature)
-        );
+          // Update style for selected feature
+          vectorLayerRef.current.setStyle((f) =>
+            createPlotStyle(f, f === clickedFeature)
+          );
+        }
       } else {
         setSelectedPlot(null);
         setPopupPosition(null);

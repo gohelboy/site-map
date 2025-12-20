@@ -7,6 +7,7 @@ import { useMapLayers } from "../hooks/useMapLayers";
 import { useImageLayer } from "../hooks/useImageLayer";
 import { mergeGeoJSONWithOverrides } from "../utils/geojson";
 import { loadGeoJSONToSource, centerMapOnSource } from "../utils/mapUtils";
+import { transformGeoJSON } from "../utils/coordinates";
 import { createPlotStyle } from "../utils/plotStyle";
 import { CenterButton } from "./CenterButton";
 import { DxfUploadModal } from "./DxfUploadModal";
@@ -24,15 +25,19 @@ export const MapContainer = memo(function MapContainer() {
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [geojsonData, setGeojsonData] = useState(null);
   const [plotOverrides, setPlotOverrides] = useState({});
-  const [imageData, setImageData] = useState(null); // { url, bounds, geoBounds }
-  const [dxfBounds, setDxfBounds] = useState(null); // Store original DXF bounds for transformation
-  const [siteConfig, setSiteConfig] = useState({
-    name: "",
-    center: [70.36553, 20.90935],
-  });
+  const [imageData, setImageData] = useState(null);
+  const [dxfBounds, setDxfBounds] = useState(null);
+  const [borderGeoJSON, setBorderGeoJSON] = useState(null);
+  const [siteConfig, setSiteConfig] = useState({ name: "" });
 
   // Initialize map using custom hook
-  const { mapInstanceRef, vectorSourceRef, vectorLayerRef } = useMap(mapRef);
+  const {
+    mapInstanceRef,
+    vectorSourceRef,
+    vectorLayerRef,
+    borderSourceRef,
+    borderLayerRef,
+  } = useMap(mapRef);
 
   // Handle plot selection
   const { selectedPlot, popupPosition, handleMapClick, closePopup } =
@@ -90,14 +95,17 @@ export const MapContainer = memo(function MapContainer() {
   // Handle DXF conversion result
   const handleDxfConvert = useCallback(
     (data) => {
-      // DXF modal returns GeoJSON and geoBounds
-      if (data.geojson) {
-        setGeojsonData(data.geojson);
-      }
+      if (data.geojson) setGeojsonData(data.geojson);
+      if (data.geoBounds) setDxfBounds(data.geoBounds);
 
-      // Store original bounds from DXF conversion for coordinate adjustment
-      if (data.geoBounds) {
-        setDxfBounds(data.geoBounds);
+      if (data.borderGeoJSON) {
+        setBorderGeoJSON(data.borderGeoJSON);
+        if (borderSourceRef.current) {
+          loadGeoJSONToSource(borderSourceRef.current, data.borderGeoJSON);
+        }
+      } else if (borderSourceRef.current) {
+        setBorderGeoJSON(null);
+        borderSourceRef.current.clear();
       }
 
       setPlotOverrides({});
@@ -106,22 +114,14 @@ export const MapContainer = memo(function MapContainer() {
         ...prev,
         name: prev.name || "Imported Site",
       }));
-
-      // Center on new data after a short delay to ensure map is ready
       setTimeout(centerOnSite, 100);
     },
-    [centerOnSite, closePopup]
+    [centerOnSite, closePopup, borderSourceRef]
   );
 
-  // Handle image coordinate update
   const handleImageBoundsUpdate = useCallback(
     (newGeoBounds) => {
-      if (imageData) {
-        setImageData({
-          ...imageData,
-          geoBounds: newGeoBounds,
-        });
-      }
+      if (imageData) setImageData({ ...imageData, geoBounds: newGeoBounds });
     },
     [imageData]
   );
@@ -131,71 +131,36 @@ export const MapContainer = memo(function MapContainer() {
     (newGeoBounds) => {
       if (!geojsonData || !dxfBounds) return;
 
-      // Calculate transformation scale and offset
-      const oldWidth = dxfBounds.ne.lng - dxfBounds.sw.lng;
-      const oldHeight = dxfBounds.ne.lat - dxfBounds.sw.lat;
-      const newWidth = newGeoBounds.ne.lng - newGeoBounds.sw.lng;
-      const newHeight = newGeoBounds.ne.lat - newGeoBounds.sw.lat;
+      // Transform plots and border GeoJSON
+      setGeojsonData(transformGeoJSON(geojsonData, dxfBounds, newGeoBounds));
 
-      const scaleX = newWidth / oldWidth;
-      const scaleY = newHeight / oldHeight;
+      if (borderGeoJSON && borderSourceRef.current) {
+        const transformedBorder = transformGeoJSON(
+          borderGeoJSON,
+          dxfBounds,
+          newGeoBounds
+        );
+        setBorderGeoJSON(transformedBorder);
+        loadGeoJSONToSource(borderSourceRef.current, transformedBorder);
+      }
 
-      const offsetX = newGeoBounds.sw.lng - dxfBounds.sw.lng;
-      const offsetY = newGeoBounds.sw.lat - dxfBounds.sw.lat;
-
-      // Transform all coordinates in GeoJSON
-      const transformedFeatures = geojsonData.features.map((feature) => {
-        if (feature.geometry.type === "Polygon") {
-          const transformedCoordinates = feature.geometry.coordinates.map(
-            (ring) =>
-              ring.map((coord) => [
-                (coord[0] - dxfBounds.sw.lng) * scaleX + newGeoBounds.sw.lng,
-                (coord[1] - dxfBounds.sw.lat) * scaleY + newGeoBounds.sw.lat,
-              ])
-          );
-          return {
-            ...feature,
-            geometry: {
-              ...feature.geometry,
-              coordinates: transformedCoordinates,
-            },
-          };
-        }
-        return feature;
-      });
-
-      setGeojsonData({
-        ...geojsonData,
-        features: transformedFeatures,
-      });
-
-      // Update stored bounds
       setDxfBounds(newGeoBounds);
     },
-    [geojsonData, dxfBounds]
+    [geojsonData, borderGeoJSON, dxfBounds, borderSourceRef]
   );
 
-  // Handle image upload (image-only mode)
   const handleImageUpload = useCallback((data) => {
     setImageData(data);
-    setSiteConfig((prev) => ({
-      ...prev,
-      name: prev.name || "Site Plan",
-    }));
+    setSiteConfig((prev) => ({ ...prev, name: prev.name || "Site Plan" }));
   }, []);
 
-  // Handle plot update from sidebar
   const handlePlotUpdate = useCallback((plotId, updates) => {
     setPlotOverrides((prev) => ({
       ...prev,
-      [plotId]: {
-        ...prev[plotId],
-        ...updates,
-      },
+      [plotId]: { ...prev[plotId], ...updates },
     }));
   }, []);
 
-  // Get plots list for sidebar (memoized for performance)
   const plots = useMemo(() => {
     if (!geojsonData?.features) return [];
     return geojsonData.features.map((f) => ({
@@ -207,6 +172,15 @@ export const MapContainer = memo(function MapContainer() {
 
   return (
     <div className="relative h-full w-full">
+      {/* Plot Popup - Outside map, top-right */}
+      {selectedPlot && popupPosition && (
+        <PlotPopup
+          plot={selectedPlot}
+          position={popupPosition}
+          onClose={closePopup}
+        />
+      )}
+
       {/* Sidebar */}
       <Sidebar
         siteConfig={siteConfig}
@@ -246,15 +220,6 @@ export const MapContainer = memo(function MapContainer() {
         className="h-full w-full"
         style={{ background: "#1a1a2e" }}
       />
-
-      {/* Plot Popup */}
-      {selectedPlot && popupPosition && (
-        <PlotPopup
-          plot={selectedPlot}
-          position={popupPosition}
-          onClose={closePopup}
-        />
-      )}
 
       {/* Layer Switcher - Hide when image is shown */}
       {!imageData && (
