@@ -8,6 +8,7 @@ import { useImageLayer } from "../hooks/useImageLayer";
 import { mergeGeoJSONWithOverrides } from "../utils/geojson";
 import { loadGeoJSONToSource, centerMapOnSource } from "../utils/mapUtils";
 import { transformGeoJSON } from "../utils/coordinates";
+import { convertDxfToGeoJSON } from "../utils/dxfParser";
 import { createPlotStyle } from "../utils/plotStyle";
 import { CenterButton } from "./CenterButton";
 import { DxfUploadModal } from "./DxfUploadModal";
@@ -29,6 +30,9 @@ export const MapContainer = memo(function MapContainer() {
   const [dxfBounds, setDxfBounds] = useState(null);
   const [borderGeoJSON, setBorderGeoJSON] = useState(null);
   const [siteConfig, setSiteConfig] = useState({ name: "" });
+  // Store DXF and image source data for export
+  const [dxfSourceData, setDxfSourceData] = useState(null); // { content, borderLayer, plotsLayer }
+  const [imageSourceData, setImageSourceData] = useState(null); // { url, bounds }
 
   // Initialize map using custom hook
   const {
@@ -98,6 +102,15 @@ export const MapContainer = memo(function MapContainer() {
       if (data.geojson) setGeojsonData(data.geojson);
       if (data.geoBounds) setDxfBounds(data.geoBounds);
 
+      // Store DXF source data for export
+      if (data.dxfContent && data.borderLayer && data.plotsLayer) {
+        setDxfSourceData({
+          content: data.dxfContent,
+          borderLayer: data.borderLayer,
+          plotsLayer: data.plotsLayer,
+        });
+      }
+
       if (data.borderGeoJSON) {
         setBorderGeoJSON(data.borderGeoJSON);
         if (borderSourceRef.current) {
@@ -149,10 +162,89 @@ export const MapContainer = memo(function MapContainer() {
     [geojsonData, borderGeoJSON, dxfBounds, borderSourceRef]
   );
 
-  const handleImageUpload = useCallback((data) => {
-    setImageData(data);
-    setSiteConfig((prev) => ({ ...prev, name: prev.name || "Site Plan" }));
-  }, []);
+  // Handle import of saved configuration
+  const handleImportConfig = useCallback(
+    (configData) => {
+      try {
+        // Restore site config
+        if (configData.siteConfig) {
+          setSiteConfig(configData.siteConfig);
+        }
+
+        // Restore image if present
+        if (configData.imageSourceData) {
+          setImageData({
+            url: configData.imageSourceData.url,
+            bounds: configData.imageSourceData.bounds,
+            geoBounds: configData.imageData?.geoBounds,
+          });
+          setImageSourceData(configData.imageSourceData);
+        }
+
+        // Restore DXF if present
+        if (configData.dxfSourceData) {
+          setDxfSourceData(configData.dxfSourceData);
+          // Re-convert DXF using stored data
+          if (configData.dxfSourceData.content) {
+            const result = convertDxfToGeoJSON(
+              configData.dxfSourceData.content,
+              configData.dxfSourceData.plotsLayer,
+              configData.dxfBounds || configData.imageData?.geoBounds,
+              configData.dxfSourceData.borderLayer
+            );
+            setGeojsonData(result.geojson);
+            setDxfBounds(
+              configData.dxfBounds || configData.imageData?.geoBounds
+            );
+            if (result.borderGeoJSON) {
+              setBorderGeoJSON(result.borderGeoJSON);
+              if (borderSourceRef.current) {
+                loadGeoJSONToSource(
+                  borderSourceRef.current,
+                  result.borderGeoJSON
+                );
+              }
+            }
+          }
+        } else if (configData.geojson) {
+          // Fallback: just restore GeoJSON if no DXF source
+          setGeojsonData(configData.geojson);
+        }
+
+        // Restore plot overrides
+        if (configData.plotOverrides) {
+          setPlotOverrides(configData.plotOverrides);
+        }
+
+        // Center map
+        setTimeout(centerOnSite, 100);
+      } catch (error) {
+        if (process.env.NODE_ENV === "development") {
+          console.error("Failed to import config:", error);
+        }
+        alert("Failed to import configuration. Please check the file format.");
+      }
+    },
+    [centerOnSite, borderSourceRef]
+  );
+
+  const handleImageUpload = useCallback(
+    (data) => {
+      setImageData({
+        url: data.url,
+        bounds: data.bounds,
+        geoBounds: data.geoBounds,
+      });
+      // Store image source data for export
+      setImageSourceData({
+        url: data.url, // Base64 encoded image
+        bounds: data.bounds,
+      });
+      setSiteConfig((prev) => ({ ...prev, name: prev.name || "Site Plan" }));
+      setTimeout(centerOnSite, 100);
+    },
+    [centerOnSite]
+  );
 
   const handlePlotUpdate = useCallback((plotId, updates) => {
     setPlotOverrides((prev) => ({
@@ -197,6 +289,11 @@ export const MapContainer = memo(function MapContainer() {
         dxfBounds={dxfBounds}
         onImageBoundsUpdate={handleImageBoundsUpdate}
         onDxfBoundsUpdate={handleDxfBoundsUpdate}
+        dxfSourceData={dxfSourceData}
+        imageSourceData={imageSourceData}
+        plotOverrides={plotOverrides}
+        borderGeoJSON={borderGeoJSON}
+        onImportConfig={handleImportConfig}
       />
 
       {/* DXF Upload Modal */}

@@ -109,11 +109,14 @@ export const DxfUploadModal = memo(function DxfUploadModal({
         return;
       }
 
-      // Return GeoJSON data, borderGeoJSON, and geoBounds for coordinate adjustment
+      // Return GeoJSON data, borderGeoJSON, geoBounds, and source data for export
       onConvert({
         geojson: result.geojson,
         borderGeoJSON: result.borderGeoJSON || null,
         geoBounds: geoBounds,
+        dxfContent: dxfContent, // Include DXF content for export
+        borderLayer: borderLayer,
+        plotsLayer: plotsLayer,
       });
       handleClose();
     } catch (err) {

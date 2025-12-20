@@ -1,5 +1,5 @@
 import { useState, memo } from "react";
-import { Menu, X, Map, MapPin, Download, Sparkles } from "lucide-react";
+import { Menu, X, Map, MapPin, Download, Upload, Sparkles } from "lucide-react";
 import { SiteConfigForm } from "./SiteConfigForm";
 import { PlotList } from "./PlotList";
 
@@ -21,15 +21,31 @@ export const Sidebar = memo(function Sidebar({
   dxfBounds,
   onImageBoundsUpdate,
   onDxfBoundsUpdate,
+  dxfSourceData,
+  imageSourceData,
+  plotOverrides,
+  borderGeoJSON,
+  onImportConfig,
 }) {
   const [activeTab, setActiveTab] = useState("site");
 
   const handleExportConfig = () => {
-    if (!geojsonData) return;
+    if (!geojsonData && !imageData) {
+      alert("No data to export. Please upload DXF or image first.");
+      return;
+    }
 
     const exportData = {
+      version: "1.0",
       siteConfig,
       geojson: geojsonData,
+      plotOverrides,
+      imageData,
+      imageSourceData,
+      dxfSourceData,
+      dxfBounds,
+      borderGeoJSON,
+      exportedAt: new Date().toISOString(),
     };
 
     const json = JSON.stringify(exportData, null, 2);
@@ -40,6 +56,36 @@ export const Sidebar = memo(function Sidebar({
     a.download = `${siteConfig.name || "site"}-config.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleImportConfig = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json";
+    input.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const configData = JSON.parse(event.target?.result);
+          if (onImportConfig) {
+            onImportConfig(configData);
+            alert("Configuration imported successfully!");
+          }
+        } catch (error) {
+          alert(
+            "Failed to import configuration. Please check the file format."
+          );
+          if (process.env.NODE_ENV === "development") {
+            console.error(error);
+          }
+        }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
   };
 
   if (!isOpen) {
@@ -135,8 +181,16 @@ export const Sidebar = memo(function Sidebar({
           </button>
         )}
         <button
+          onClick={handleImportConfig}
+          className="w-full flex items-center justify-center gap-2 sm:gap-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3 sm:py-3.5 rounded-xl text-xs sm:text-sm font-semibold hover:from-blue-700 hover:to-blue-800 transition-all shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] btn-press group touch-manipulation mb-2 sm:mb-3"
+        >
+          <Upload className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
+          <span className="hidden sm:inline">Import Config</span>
+          <span className="sm:hidden">Import</span>
+        </button>
+        <button
           onClick={handleExportConfig}
-          disabled={!geojsonData}
+          disabled={!geojsonData && !imageData}
           className="w-full flex items-center justify-center gap-2 sm:gap-2.5 bg-gradient-to-r from-gray-800 to-gray-900 text-white py-3 sm:py-3.5 rounded-xl text-xs sm:text-sm font-semibold hover:from-gray-900 hover:to-black transition-all shadow-lg shadow-gray-900/20 hover:shadow-gray-900/30 hover:scale-[1.02] active:scale-[0.98] btn-press disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group touch-manipulation"
         >
           <Download className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
