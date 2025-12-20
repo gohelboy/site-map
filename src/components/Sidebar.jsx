@@ -1,4 +1,5 @@
 import { useState, memo } from "react";
+import { Menu, X, Map, MapPin, Download } from "lucide-react";
 import { SiteConfigForm } from "./SiteConfigForm";
 import { PlotList } from "./PlotList";
 
@@ -43,7 +44,7 @@ export const Sidebar = memo(function Sidebar({
         className="fixed top-4 left-4 z-50 p-3 bg-white rounded-xl shadow-lg transition-all hover:scale-105 active:scale-95 btn-press"
         aria-label="Open sidebar"
       >
-        <MenuIcon className="w-6 h-6 text-gray-700" />
+        <Menu className="w-6 h-6 text-gray-700" />
       </button>
     );
   }
@@ -54,7 +55,7 @@ export const Sidebar = memo(function Sidebar({
       <div className="flex items-center justify-between p-4 border-b border-gray-100 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 bg-linear-to-br from-emerald-500 to-green-600 rounded-lg flex items-center justify-center shadow-md shadow-emerald-500/20">
-            <LogoIcon className="w-5 h-5 text-white" />
+            <Map className="w-5 h-5 text-white" />
           </div>
           <h2 className="text-lg font-bold gradient-text">PlotMap</h2>
         </div>
@@ -63,7 +64,7 @@ export const Sidebar = memo(function Sidebar({
           className="p-2 hover:bg-gray-100 rounded-lg transition-colors btn-press"
           aria-label="Close sidebar"
         >
-          <CloseIcon className="w-5 h-5 text-gray-600" />
+          <X className="w-5 h-5 text-gray-600" />
         </button>
       </div>
 
@@ -104,7 +105,7 @@ export const Sidebar = memo(function Sidebar({
             onClick={onCenterMap}
             className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors btn-press"
           >
-            <MapPinIcon className="w-4 h-4" />
+            <MapPin className="w-4 h-4" />
             Go to Site on Map
           </button>
         )}
@@ -113,7 +114,7 @@ export const Sidebar = memo(function Sidebar({
           disabled={!geojsonData}
           className="w-full flex items-center justify-center gap-2 bg-gray-800 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-black transition-colors btn-press disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <ExportIcon className="w-4 h-4" />
+          <Download className="w-4 h-4" />
           Export Config
         </button>
       </div>
@@ -137,107 +138,5 @@ function TabButton({ active, onClick, children }) {
         }`}
       />
     </button>
-  );
-}
-
-// Icons
-function MenuIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M4 6h16M4 12h16M4 18h16"
-      />
-    </svg>
-  );
-}
-
-function LogoIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M6 18L18 6M6 6l12 12"
-      />
-    </svg>
-  );
-}
-
-function MapPinIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-      />
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-      />
-    </svg>
-  );
-}
-
-function ExportIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-      />
-    </svg>
   );
 }

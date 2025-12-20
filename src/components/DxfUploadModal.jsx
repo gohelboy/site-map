@@ -1,4 +1,12 @@
 import { useState, memo } from "react";
+import {
+  X,
+  Upload,
+  FileText,
+  Image as ImageIcon,
+  Check,
+  Loader2,
+} from "lucide-react";
 import { previewDxfFile, convertDxfToGeoJSON } from "../utils/dxfParser";
 
 /**
@@ -16,13 +24,18 @@ export const DxfUploadModal = memo(function DxfUploadModal({
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  // Image upload state
+  const [imageFile, setImageFile] = useState(null);
+  const [imageUrl, setImageUrl] = useState(null);
+  const [imageBounds, setImageBounds] = useState(null);
+
   // Geo bounds for georeferencing
   const [geoBounds, setGeoBounds] = useState({
     sw: { lng: 70.3653, lat: 20.9089 }, // Southwest corner
     ne: { lng: 70.3658, lat: 20.9098 }, // Northeast corner
   });
 
-  const handleFileUpload = (e) => {
+  const handleDxfUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -50,6 +63,35 @@ export const DxfUploadModal = memo(function DxfUploadModal({
     reader.readAsText(file);
   };
 
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please upload an image file (PNG, JPG, etc.)");
+      return;
+    }
+
+    setError(null);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const url = event.target?.result;
+      setImageUrl(url);
+      setImageFile(file);
+
+      // Load image to get dimensions
+      const img = new Image();
+      img.onload = () => {
+        setImageBounds({
+          width: img.width,
+          height: img.height,
+        });
+      };
+      img.src = url;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleConvert = () => {
     if (!dxfContent) return;
 
@@ -67,7 +109,15 @@ export const DxfUploadModal = memo(function DxfUploadModal({
         return;
       }
 
-      onConvert(result.geojson);
+      // Include image data if uploaded
+      const convertData = {
+        geojson: result.geojson,
+        imageUrl: imageUrl,
+        imageBounds: imageBounds,
+        geoBounds: geoBounds,
+      };
+
+      onConvert(convertData);
       handleClose();
     } catch (err) {
       setError("Failed to convert DXF: " + err.message);
@@ -82,6 +132,9 @@ export const DxfUploadModal = memo(function DxfUploadModal({
     setDxfContent(null);
     setDxfPreview(null);
     setSelectedLayer(null);
+    setImageFile(null);
+    setImageUrl(null);
+    setImageBounds(null);
     setError(null);
     onClose();
   };
@@ -89,7 +142,7 @@ export const DxfUploadModal = memo(function DxfUploadModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"
@@ -116,7 +169,7 @@ export const DxfUploadModal = memo(function DxfUploadModal({
               onClick={handleClose}
               className="p-2 rounded-full hover:bg-white/20 transition-colors"
             >
-              <CloseIcon className="w-5 h-5 text-white" />
+              <X className="w-5 h-5 text-white" />
             </button>
           </div>
 
@@ -145,32 +198,70 @@ export const DxfUploadModal = memo(function DxfUploadModal({
           {step === 1 && (
             <div className="space-y-4">
               <div className="text-center">
-                <UploadIcon className="w-16 h-16 mx-auto text-gray-300 mb-4" />
+                <Upload className="w-16 h-16 mx-auto text-gray-300 mb-4" />
                 <h3 className="font-semibold text-gray-800 mb-2">
-                  Upload AutoCAD DXF File
+                  Upload Site Plan Files
                 </h3>
                 <p className="text-sm text-gray-600 mb-4">
-                  Export your site plan from AutoCAD as DXF format
+                  Upload your DXF file and optionally a site plan image
                 </p>
               </div>
 
-              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-emerald-500 hover:bg-emerald-50 transition-colors group">
-                <UploadIcon className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 transition-colors mb-2" />
-                <span className="text-sm text-gray-500 group-hover:text-emerald-700 transition-colors">
-                  Click to select DXF file
-                </span>
-                <input
-                  type="file"
-                  accept=".dxf"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
+              {/* DXF Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  AutoCAD DXF File (Required)
+                </label>
+                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-emerald-500 hover:bg-emerald-50 transition-colors group">
+                  <FileText className="w-8 h-8 text-gray-400 group-hover:text-emerald-600 transition-colors mb-2" />
+                  <span className="text-sm text-gray-500 group-hover:text-emerald-700 transition-colors">
+                    {dxfContent
+                      ? "DXF file selected ✓"
+                      : "Click to select DXF file"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".dxf"
+                    onChange={handleDxfUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Site Plan Image (Optional)
+                </label>
+                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors group">
+                  <ImageIcon className="w-8 h-8 text-gray-400 group-hover:text-blue-600 transition-colors mb-2" />
+                  <span className="text-sm text-gray-500 group-hover:text-blue-700 transition-colors">
+                    {imageUrl
+                      ? "Image selected ✓"
+                      : "Click to select image (PNG, JPG)"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                </label>
+                {imageUrl && (
+                  <div className="mt-2 rounded-lg overflow-hidden border border-gray-200">
+                    <img
+                      src={imageUrl}
+                      alt="Site plan preview"
+                      className="w-full h-32 object-contain bg-gray-50"
+                    />
+                  </div>
+                )}
+              </div>
 
               <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
                 <p className="text-xs text-blue-700">
-                  <strong>Tip:</strong> Ask your AutoCAD designer to put each
-                  plot on a separate layer, or draw plots as closed polylines.
+                  <strong>Tip:</strong> The image will be displayed as
+                  background, and plots from DXF will overlay on top.
                 </p>
               </div>
             </div>
@@ -382,12 +473,12 @@ export const DxfUploadModal = memo(function DxfUploadModal({
                 >
                   {loading ? (
                     <>
-                      <LoadingSpinner />
+                      <Loader2 className="w-4 h-4 animate-spin" />
                       Converting...
                     </>
                   ) : (
                     <>
-                      <CheckIcon className="w-4 h-4" />
+                      <Check className="w-4 h-4" />
                       Convert & Import
                     </>
                   )}
@@ -408,88 +499,5 @@ function StatCard({ label, value }) {
       <div className="text-2xl font-bold text-gray-800">{value}</div>
       <div className="text-xs text-gray-500">{label}</div>
     </div>
-  );
-}
-
-function LoadingSpinner() {
-  return (
-    <svg
-      className="animate-spin w-4 h-4"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-    >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
-      <path
-        className="opacity-75"
-        fill="currentColor"
-        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      />
-    </svg>
-  );
-}
-
-// Icons
-function CloseIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M6 18L18 6M6 6l12 12"
-      />
-    </svg>
-  );
-}
-
-function UploadIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-      />
-    </svg>
-  );
-}
-
-function CheckIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M5 13l4 4L19 7"
-      />
-    </svg>
   );
 }

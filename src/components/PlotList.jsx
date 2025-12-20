@@ -1,4 +1,5 @@
 import { useState, memo } from "react";
+import { ChevronDown, Inbox } from "lucide-react";
 import { PLOT_STATUS } from "../constants/mapConstants";
 
 /**
@@ -25,7 +26,7 @@ export const PlotList = memo(function PlotList({ plots, onPlotUpdate }) {
 function EmptyPlotState() {
   return (
     <div className="text-center py-8 text-gray-500">
-      <EmptyIcon className="w-12 h-12 mx-auto text-gray-300 mb-3" />
+      <Inbox className="w-12 h-12 mx-auto text-gray-300 mb-3" />
       <p className="text-sm font-medium">No plots loaded</p>
       <p className="text-xs mt-1">
         Upload a GeoJSON file with plot features to get started
@@ -57,9 +58,10 @@ function PlotEditor({ plot, onChange }) {
             {plot.title}
           </span>
         </div>
-        <ChevronIcon
-          expanded={isExpanded}
-          className="w-4 h-4 text-gray-500 shrink-0"
+        <ChevronDown
+          className={`w-4 h-4 text-gray-500 shrink-0 transition-transform duration-200 ${
+            isExpanded ? "rotate-180" : ""
+          }`}
         />
       </button>
 
@@ -135,45 +137,5 @@ function FormField({ label, children }) {
       </label>
       {children}
     </div>
-  );
-}
-
-function ChevronIcon({ expanded, className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={`${className} transition-transform duration-200 ${
-        expanded ? "rotate-180" : ""
-      }`}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M19 9l-7 7-7-7"
-      />
-    </svg>
-  );
-}
-
-function EmptyIcon({ className }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.5}
-        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-      />
-    </svg>
   );
 }

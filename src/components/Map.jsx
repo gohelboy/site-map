@@ -1,23 +1,13 @@
-import Map from "ol/Map";
-import View from "ol/View";
-import { defaults as defaultControls } from "ol/control";
-import GeoJSON from "ol/format/GeoJSON";
-import TileLayer from "ol/layer/Tile";
-import VectorLayer from "ol/layer/Vector";
 import "ol/ol.css";
-import { fromLonLat, toLonLat } from "ol/proj";
-import VectorSource from "ol/source/Vector";
-import XYZ from "ol/source/XYZ";
-import { Fill, Stroke, Style } from "ol/style";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  DEFAULT_CENTER,
-  DEFAULT_ZOOM,
-  PLOT_STATUS,
-  STATUS_COLORS,
-} from "../constants/mapConstants";
+import { useMap } from "../hooks/useMap";
+import { usePlotSelection } from "../hooks/usePlotSelection";
+import { useMapLayers } from "../hooks/useMapLayers";
+import { useImageLayer } from "../hooks/useImageLayer";
 import { mergeGeoJSONWithOverrides } from "../utils/geojson";
+import { loadGeoJSONToSource, centerMapOnSource } from "../utils/mapUtils";
+import { createPlotStyle } from "../utils/plotStyle";
 import { CenterButton } from "./CenterButton";
 import { DxfUploadModal } from "./DxfUploadModal";
 import { EmptyState } from "./EmptyState";
@@ -25,122 +15,40 @@ import { LayerSwitcher } from "./LayerSwitcher";
 import { PlotPopup } from "./PlotPopup";
 import { Sidebar } from "./Sidebar";
 
-// Style function for plots
-function getPlotStyle(feature, selected = false) {
-  const status = feature.get("status") || PLOT_STATUS.AVAILABLE;
-  const colors = STATUS_COLORS[status] || STATUS_COLORS[PLOT_STATUS.AVAILABLE];
-  const isSelected = selected;
-
-  return new Style({
-    fill: new Fill({
-      color: isSelected ? colors.hoverFill : colors.fill,
-    }),
-    stroke: new Stroke({
-      color: colors.stroke,
-      width: isSelected ? 3 : 2,
-    }),
-  });
-}
-
 export const MapContainer = memo(function MapContainer() {
   const mapRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const vectorSourceRef = useRef(null);
-  const vectorLayerRef = useRef(null);
-
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [selectedPlot, setSelectedPlot] = useState(null);
-  const [popupPosition, setPopupPosition] = useState(null);
   const [geojsonData, setGeojsonData] = useState(null);
   const [plotOverrides, setPlotOverrides] = useState({});
   const [mapType, setMapType] = useState("satellite");
   const [dxfModalOpen, setDxfModalOpen] = useState(false);
+  const [imageData, setImageData] = useState(null); // { url, bounds, geoBounds }
   const [siteConfig, setSiteConfig] = useState({
     name: "",
-    center: DEFAULT_CENTER,
+    center: [70.36553, 20.90935],
   });
 
-  // Initialize map
+  // Initialize map using custom hook
+  const { mapInstanceRef, vectorSourceRef, vectorLayerRef } = useMap(mapRef);
+
+  // Handle plot selection using custom hook
+  const { selectedPlot, popupPosition, handleMapClick, closePopup } =
+    usePlotSelection(vectorLayerRef, mapInstanceRef);
+
+  // Manage image layer
+  const imageLayerRef = useImageLayer(mapInstanceRef, imageData);
+
+  // Manage map layers
+  useMapLayers(mapInstanceRef, mapType, imageLayerRef);
+
+  // Setup map event handlers
   useEffect(() => {
-    if (!mapRef.current || mapInstanceRef.current) return;
+    if (!mapInstanceRef.current) return;
 
-    // Create vector source for plots
-    const vectorSource = new VectorSource();
-    vectorSourceRef.current = vectorSource;
-
-    // Create vector layer with style
-    const vectorLayer = new VectorLayer({
-      source: vectorSource,
-      style: (feature) => getPlotStyle(feature, false),
-    });
-    vectorLayerRef.current = vectorLayer;
-
-    // Create satellite tile layer
-    const satelliteLayer = new TileLayer({
-      source: new XYZ({
-        url: "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
-        maxZoom: 22,
-      }),
-      visible: true,
-      properties: { name: "satellite" },
-    });
-
-    // Create street tile layer
-    const streetLayer = new TileLayer({
-      source: new XYZ({
-        url: "https://{a-c}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        maxZoom: 19,
-      }),
-      visible: false,
-      properties: { name: "street" },
-    });
-
-    // Create map
-    const map = new Map({
-      target: mapRef.current,
-      layers: [satelliteLayer, streetLayer, vectorLayer],
-      view: new View({
-        center: fromLonLat(DEFAULT_CENTER),
-        zoom: DEFAULT_ZOOM,
-        maxZoom: 22,
-        minZoom: 5,
-      }),
-      controls: defaultControls({
-        zoom: true,
-        rotate: false,
-        attribution: false,
-      }),
-    });
-
-    mapInstanceRef.current = map;
+    const map = mapInstanceRef.current;
 
     // Handle click on map
-    map.on("click", (event) => {
-      const feature = map.forEachFeatureAtPixel(event.pixel, (f) => f);
-
-      if (feature) {
-        const props = feature.getProperties();
-        setSelectedPlot({
-          id: props.id,
-          title: props.title,
-          status: props.status,
-          price: props.price,
-          size: props.size,
-          description: props.description,
-        });
-
-        // Get popup position
-        const coordinates = toLonLat(event.coordinate);
-        setPopupPosition(coordinates);
-
-        // Update style for selected feature
-        vectorLayer.setStyle((f) => getPlotStyle(f, f === feature));
-      } else {
-        setSelectedPlot(null);
-        setPopupPosition(null);
-        vectorLayer.setStyle((f) => getPlotStyle(f, false));
-      }
-    });
+    map.on("click", handleMapClick);
 
     // Change cursor on hover
     map.on("pointermove", (event) => {
@@ -150,68 +58,55 @@ export const MapContainer = memo(function MapContainer() {
     });
 
     return () => {
-      map.setTarget(null);
-      mapInstanceRef.current = null;
+      map.un("click", handleMapClick);
     };
-  }, []);
-
-  // Update map type
-  useEffect(() => {
-    if (!mapInstanceRef.current) return;
-
-    const layers = mapInstanceRef.current.getLayers().getArray();
-    layers.forEach((layer) => {
-      const name = layer.get("name");
-      if (name === "satellite") {
-        layer.setVisible(mapType === "satellite");
-      } else if (name === "street") {
-        layer.setVisible(mapType === "street");
-      }
-    });
-  }, [mapType]);
+  }, [mapInstanceRef, handleMapClick]);
 
   // Update vector source when geojsonData or overrides change
   useEffect(() => {
     if (!vectorSourceRef.current || !geojsonData) return;
 
     const mergedData = mergeGeoJSONWithOverrides(geojsonData, plotOverrides);
-    loadGeoJSON(vectorSourceRef.current, mergedData);
+    loadGeoJSONToSource(vectorSourceRef.current, mergedData);
 
     // Reset selection style
     if (vectorLayerRef.current) {
-      vectorLayerRef.current.setStyle((f) => getPlotStyle(f, false));
+      vectorLayerRef.current.setStyle((f) => createPlotStyle(f, false));
     }
-  }, [geojsonData, plotOverrides]);
-
-  // Load GeoJSON into vector source
-  function loadGeoJSON(source, data) {
-    source.clear();
-    const features = new GeoJSON().readFeatures(data, {
-      featureProjection: "EPSG:3857",
-    });
-    source.addFeatures(features);
-  }
+  }, [geojsonData, plotOverrides, vectorSourceRef, vectorLayerRef]);
 
   // Center map on site
   const centerOnSite = useCallback(() => {
-    if (!mapInstanceRef.current || !vectorSourceRef.current) return;
-
-    const extent = vectorSourceRef.current.getExtent();
-    if (extent && extent[0] !== Infinity) {
-      mapInstanceRef.current.getView().fit(extent, {
-        padding: [50, 50, 50, 50],
-        duration: 500,
-      });
-    }
-  }, []);
+    centerMapOnSource(
+      mapInstanceRef.current,
+      vectorSourceRef.current,
+      imageLayerRef
+    );
+  }, [mapInstanceRef, vectorSourceRef, imageLayerRef]);
 
   // Handle DXF conversion result
   const handleDxfConvert = useCallback(
     (data) => {
-      setGeojsonData(data);
+      // Handle both old format (just geojson) and new format (object with geojson, imageUrl, etc.)
+      if (data.geojson) {
+        setGeojsonData(data.geojson);
+        if (data.imageUrl && data.geoBounds) {
+          setImageData({
+            url: data.imageUrl,
+            bounds: data.imageBounds,
+            geoBounds: data.geoBounds,
+          });
+        } else {
+          setImageData(null);
+        }
+      } else {
+        // Legacy format - just GeoJSON
+        setGeojsonData(data);
+        setImageData(null);
+      }
+
       setPlotOverrides({});
-      setSelectedPlot(null);
-      setPopupPosition(null);
+      closePopup();
       setSiteConfig((prev) => ({
         ...prev,
         name: prev.name || "Imported Site",
@@ -222,7 +117,7 @@ export const MapContainer = memo(function MapContainer() {
         centerOnSite();
       }, 100);
     },
-    [centerOnSite]
+    [centerOnSite, closePopup]
   );
 
   // Handle plot update from sidebar
@@ -236,22 +131,15 @@ export const MapContainer = memo(function MapContainer() {
     }));
   }, []);
 
-  // Close popup
-  const closePopup = useCallback(() => {
-    setSelectedPlot(null);
-    setPopupPosition(null);
-    if (vectorLayerRef.current) {
-      vectorLayerRef.current.setStyle((f) => getPlotStyle(f, false));
-    }
-  }, []);
-
-  // Get plots list for sidebar
-  const plots =
-    geojsonData?.features?.map((f) => ({
+  // Get plots list for sidebar (memoized for performance)
+  const plots = useMemo(() => {
+    if (!geojsonData?.features) return [];
+    return geojsonData.features.map((f) => ({
       id: f.id,
       ...f.properties,
       ...plotOverrides[f.id],
-    })) || [];
+    }));
+  }, [geojsonData, plotOverrides]);
 
   return (
     <div className="relative h-full w-full">
@@ -291,8 +179,10 @@ export const MapContainer = memo(function MapContainer() {
         />
       )}
 
-      {/* Layer Switcher */}
-      <LayerSwitcher mapType={mapType} onMapTypeChange={setMapType} />
+      {/* Layer Switcher - Hide when image is shown */}
+      {!imageData && (
+        <LayerSwitcher mapType={mapType} onMapTypeChange={setMapType} />
+      )}
 
       {/* Center Button */}
       {geojsonData && <CenterButton onClick={centerOnSite} />}
