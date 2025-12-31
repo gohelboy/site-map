@@ -1,9 +1,9 @@
-import { Map } from "./components/Map";
+import { MapContainer } from "./components/Map";
 
 function App() {
   return (
     <div className="relative w-screen h-screen overflow-hidden">
-      <Map />
+      <MapContainer />
     </div>
   );
 }

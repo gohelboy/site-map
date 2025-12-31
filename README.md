@@ -1,16 +1,141 @@
-# React + Vite
+# PlotMap - Site Plan Visualization Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern, performant web application for visualizing and managing site plans with interactive plot management.
 
-Currently, two official plugins are available:
+## 🏗️ Architecture
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+### Project Structure
 
-## React Compiler
+```
+src/
+├── components/          # React components
+│   ├── Map.jsx         # Main map container (simplified)
+│   ├── Sidebar.jsx     # Sidebar for configuration
+│   ├── PlotPopup.jsx   # Plot information popup
+│   └── ...
+├── hooks/              # Custom React hooks
+│   ├── useMap.js       # Map initialization & management
+│   ├── usePlotSelection.js  # Plot selection logic
+│   └── useMapLayers.js # Layer visibility management
+├── utils/              # Utility functions
+│   ├── mapUtils.js     # Map-related utilities
+│   ├── plotStyle.js    # Plot styling functions
+│   ├── geojson.js      # GeoJSON manipulation
+│   └── dxfParser.js    # DXF file parsing
+├── config/             # Configuration files
+│   └── mapConfig.js    # Map layer & view config
+└── constants/          # Constants
+    └── mapConstants.js # Map constants (statuses, colors)
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🎯 Key Features
 
-## Expanding the ESLint configuration
+- **DXF File Import**: Upload AutoCAD DXF files and automatically extract plot boundaries
+- **Interactive Maps**: OpenLayers-based map with satellite and street views
+- **Plot Management**: Edit plot properties (title, status, price, size, description)
+- **Real-time Updates**: Changes reflect immediately on the map
+- **Responsive Design**: Works on desktop and mobile devices
+- **Performance Optimized**: Memoization, code splitting, and efficient rendering
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js 16+ and npm/yarn
+
+### Installation
+
+```bash
+npm install
+npm run dev
+```
+
+## 📦 Code Organization
+
+### Custom Hooks
+
+#### `useMap.js`
+
+Manages OpenLayers map instance lifecycle:
+
+- Initializes map with layers
+- Creates vector source for plots
+- Returns map refs for use in components
+
+#### `usePlotSelection.js`
+
+Handles plot selection logic:
+
+- Manages selected plot state
+- Handles map click events
+- Updates plot styles on selection
+
+#### `useMapLayers.js`
+
+Manages layer visibility:
+
+- Toggles between satellite and street views
+- Updates layer visibility based on map type
+
+### Utilities
+
+#### `mapUtils.js`
+
+Map-related helper functions:
+
+- `loadGeoJSONToSource()` - Loads GeoJSON into vector source
+- `fitMapToExtent()` - Fits map view to extent
+- `centerMapOnSource()` - Centers map on vector source
+
+#### `plotStyle.js`
+
+Plot styling functions:
+
+- `createPlotStyle()` - Creates OpenLayers style for plots
+- Handles status-based coloring
+- Manages selected/hover states
+
+### Configuration
+
+#### `mapConfig.js`
+
+Centralized map configuration:
+
+- Layer URLs and settings
+- View constraints (zoom levels)
+- Control options
+
+## 🔧 Performance Optimizations
+
+1. **Memoization**: Components wrapped with `React.memo()`
+2. **useMemo**: Expensive calculations memoized (e.g., plots list)
+3. **useCallback**: Event handlers memoized to prevent re-renders
+4. **Code Splitting**: Hooks and utilities separated for lazy loading
+5. **Efficient Rendering**: Only updates necessary parts of the map
+
+## 📝 Development Guidelines
+
+### Adding New Features
+
+1. **New Hook**: Add to `src/hooks/`
+2. **New Utility**: Add to `src/utils/`
+3. **New Component**: Add to `src/components/`
+4. **Configuration**: Update `src/config/` or `src/constants/`
+
+### Code Style
+
+- Use functional components with hooks
+- Memoize expensive operations
+- Keep components small and focused
+- Extract reusable logic into hooks/utilities
+
+## 🛠️ Technologies
+
+- **React 18** - UI framework
+- **OpenLayers** - Map rendering
+- **Vite** - Build tool
+- **Tailwind CSS** - Styling
+
+## 📄 License
+
+MIT
